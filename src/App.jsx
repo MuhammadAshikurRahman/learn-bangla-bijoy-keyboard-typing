@@ -318,8 +318,15 @@ const KEY_STAGE = (title, emoji, tip, codes) => {
 
 const CURRICULUM = [
   { id: 'a', title: 'আঙুল ও কীবোর্ড', emoji: '🖐️', color: '#0d9488',
-    blurb: 'প্রথমে F J, তারপর বাম-ডান হাত, তারপর সারি ধরে আঙুলের জায়গা চিনে নিন।', stages: [
-      KEY_STAGE('হোম সারি: F · J', '🏠', 'তর্জনী দুটো F আর J-এ রাখুন — এখান থেকেই শুরু।', ['KeyF', 'KeyJ']),
+    blurb: 'প্রথমে F, J আর স্পেস (একসাথে), তারপর বাম-ডান হাত, তারপর সারি ধরে আঙুলের জায়গা চিনে নিন।', stages: [
+      ST('হোম সারি: F · J · স্পেস', '🏠', 'তর্জনী F আর J-এ। শব্দের ফাঁকে স্পেসবার — বুড়ো আঙুল দিয়ে চেপে আবার F/J-এ ফিরুন।', [
+        R('কী খুঁজে নিই', [KM.KeyF[0], KM.KeyJ[0]]),
+        R('অক্ষর', ['ক', 'কা', 'ক', 'কা']),
+        R('স্পেস দিয়ে', ['ক কা', 'কা ক', 'কা কা', 'ক ক']),
+        R('বারবার স্পেস', ['ক কা ক', 'কা ক কা', 'ক ক ক']),
+        R('মিশ্র', ['কা ক কা ক', 'ক কা কা ক', 'কা কা ক কা']),
+        R('পরীক্ষা (স্পেস সহ)', ['কা ক কা', 'ক কা ক কা', 'কা ক ক কা', 'ক কা কা ক কা'])
+      ], { teachSpace: true, gate: 95 }),
       KEY_STAGE('বাম হাত: F D S A', '👈', 'বাম হাতের আঙুল: A (কনিষ্ঠা) S D F।', ['KeyF', 'KeyD', 'KeyS', 'KeyA']),
       KEY_STAGE('ডান হাত: J K L', '👉', 'ডান হাতের আঙুল: J (তর্জনী) K L।', ['KeyJ', 'KeyK', 'KeyL']),
       ...ROW_STAGES
@@ -537,7 +544,7 @@ const CURRICULUM = [
 
   { id: 'h', title: 'বাক্য ও চূড়ান্ত পরীক্ষা', emoji: '🏆', color: '#ca8a04',
     blurb: 'পুরো বাক্য — সব ধরনের অক্ষর মিশিয়ে, তারপর কোনো ইঙ্গিত ছাড়া শেষ পরীক্ষা।', stages: [
-      ST('বাক্য', '💬', 'শব্দের পর Space, শেষে দাঁড়ি (।)।', [
+      ST('বাক্য', '💬', 'শব্দের পরে ফাঁক নিজে থেকে বসবে, শেষে দাঁড়ি (।)।', [
         R('বাক্য', ['ঘূর্ণিঝড়ে ঊষা বক্ষে ঈগল অনুঃ ছায়া ঐ প্রৌঢ় ঋভু মঞ্চে উঠে ঔদার্য খোঁজে ওই। ডিঙা ঢং তফাৎ আশা এ ধারটা থেকে হাসা।', 'এটা আমার বই।', 'আমার নাম রহিম।']),
         R('ফলাসহ বাক্য', ['প্রতিদিন সকালে শ্রমিকেরা কাজে যান।', 'আমার প্রিয় রং নীল।', 'ব্যাপক বৃষ্টির পর গ্রামে প্রবেশ করুন।']),
         R('সব মিলিয়ে', ['ঐক্যই আমাদের শক্তি।', 'আকাশে ক্রমশ মেঘ জমছে।', 'উৎসবের দিনে সবাই আনন্দে আছে।']),
@@ -555,7 +562,8 @@ CURRICULUM.forEach((step, si) => {
     st.stepId = step.id
     st.color = step.color
     st.code = si === 0 ? 'ক' + toBn(i + 1) : toBn(si) + '.' + toBn(i + 1)
-    st.items = st.rounds.flatMap((r, ri) => r.items.map(it => ({ ...it, round: ri, roundLabel: r.label })))
+    // বাক্য গঠন ও পরীক্ষার স্টেজে স্পেস নিজে চাপতে হবে (F-J-স্পেসের মতো)
+    st.items = st.rounds.flatMap((r, ri) => r.items.map(it => ({ ...it, round: ri, roundLabel: r.label, reqSpace: !!(st.teachSpace || /বাক্য|পরীক্ষা|টেস্ট/.test(r.label + ' ' + st.title)) })))
     st.index = STAGES.length
     STAGES.push(st)
   })
@@ -682,14 +690,24 @@ function HandsOverlay({ data, fg, sfg }) {
   )
 }
 
-function TargetText({ target, typed, pendPre, tgtRef }) {
+function TargetText({ target, typed, pendPre, tgtRef, teachSpace }) {
   return (
     <div ref={tgtRef} style={{ whiteSpace: 'pre-wrap', textAlign: 'center', maxWidth: '100%' }}>
-        {splitClusters(target).map((c, i) => {
+        {splitClusters(target).flatMap(c => {
+          // অক্ষরের সাথে লেগে থাকা ফাঁক (স্পেস) আলাদা করা — যাতে অক্ষরের হাইলাইট/আন্ডারলাইন স্পেসে না যায়
+          const m = c.t.match(/^(.*?)([\s\u00A0]+)$/)
+          return (m && m[1]) ? [{ ...c, t: m[1] }, { t: m[2], s: c.s + m[1].length }] : [c]
+        }).map((c, i) => {
           const e = c.s + c.t.length
           const pl = typed.length - c.s
           const txt = (str) => (i === 0 ? cleanBanglaChar(str) : disp(str.replace(/\u25CC/g, '')))
           const box = { position: 'relative', display: 'inline-block' }
+          // শব্দের ফাঁক (স্পেস): শুধু ফাঁক হিসেবে দেখাবে, কখনো হাইলাইট বা আন্ডারলাইন হবে না
+          if (/^[\s\u00A0]+$/.test(c.t)) {
+            // পরের অক্ষর স্পেস হলে সেখানে কমলা ইন্ডিকেটর দেখাবে (কিন্তু স্পেস কখনো আন্ডারলাইন/হাইলাইট হবে না)
+            if (teachSpace && typed.length === c.s) return <span key={i} className="ch cur" style={{ whiteSpace: 'pre', display: 'inline-block' }}>{c.t}</span>
+            return <span key={i} style={{ whiteSpace: 'pre' }}>{c.t}</span>
+          }
           if (LONE_RE.test(c.t)) {
             // একা কার/চিহ্ন (ক্লাস্টার শুরু হয় চিহ্ন দিয়ে): পুরোটা টাইপ হলে সবুজ, আংশিক হলে সবুজ/লাল
             const got = typed.slice(c.s, e)
@@ -1071,8 +1089,8 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
     if (nk.s) active.add((fGroup && fGroup[0] === 'l') ? 'ShiftRight' : 'ShiftLeft')
     const preNote = (preKarOf(nk) && item.keys.length > 1) ? ' — কার আগে, তারপর ব্যঞ্জন' : ''
     return {
-      active, instruction: nk.s ? `👋 <b>${hand}</b> দিয়ে চাপুন, সাথে বিপরীত হাতের <b>Shift</b> চেপে ধরুন` : `👋 <b>${hand}</b> দিয়ে চাপুন${preNote}`,
-      key: enLbl, bn: bnOut, hand, pointer: true, code: nk.c, fg: fGroup, sfg: nk.s ? ((fGroup && fGroup[0] === 'l') ? 'rp' : 'lp') : null
+      active, instruction: nk.s ? `👋 আগে <b>${HANDNAME[(fGroup && fGroup[0] === 'l') ? 'rp' : 'lp']}</b> দিয়ে <b>Shift</b> চেপে ধরুন, তারপর <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন` : `👋 <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন${preNote}`,
+      key: nk.s ? `Shift+${enLbl}` : enLbl, bn: bnOut, hand, pointer: true, code: nk.c, fg: fGroup, sfg: nk.s ? ((fGroup && fGroup[0] === 'l') ? 'rp' : 'lp') : null
     }
   }, [item, keyPos, completed, result, stage, recallShow, recallHide])
 
@@ -1146,9 +1164,16 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
       animateKey(e.code, ok)
       if (!ok) { setStats({ ...stRef.current, wrong: stRef.current.wrong + 1, combo: 0 }); say(pick(OOPS), 'bad'); return }
 
-      const np = [...pressed, { c: exp.c, s: exp.s }], kp = keyPos + 1, last = kp >= item.keys.length
+      const np = [...pressed, { c: exp.c, s: exp.s }]
+      let kp = keyPos + 1
+      // শব্দ/অক্ষরের ফাঁক (Space) নিজে থেকে বসে যাবে — আলাদা করে চাপতে হবে না। লেখায় ফাঁক দেখা যাবে।
+      // শুধু 'স্পেসবার' লেসনে (teachSpace) স্পেস নিজে চেপে শিখতে হবে।
+      if (!(stage.teachSpace || item.reqSpace)) while (kp < item.keys.length && item.keys[kp].c === 'Space') { np.push({ c: 'Space', s: 0 }); kp++ }
+      const last = kp >= item.keys.length
       const cr = composeKeysEx(np, last, target)
-      setPressed(np); setPendPre(cr.hidden); setTyped(cr.text); setKeyPos(kp)
+      // শুধু হসন্ত (G) চাপা হলে লেখায় যে ্ বসে, সেটা এখনো অক্ষর শেষ করে না — তাই হাইলাইট যেন পরের অক্ষরে না যায়
+      const shown = (!last && cr.text.endsWith('\u09CD') && !target.startsWith(cr.text)) ? cr.text.slice(0, -1) : cr.text
+      setPressed(np); setPendPre(cr.hidden); setTyped(shown); setKeyPos(kp)
 
       const now = Date.now(), s0 = stRef.current
       const gap = s0.last ? Math.min(now - s0.last, 2000) : 0
@@ -1167,11 +1192,11 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [item, keyPos, pressed, completed, target, recallShow, nextStage, result])
+  }, [item, keyPos, pressed, completed, target, recallShow, nextStage, result, stage])
 
   const keyClass = code => {
     let c = ''
-    if (code === 'KeyF' || code === 'KeyJ') c += ' home-guide'
+    if (code === 'KeyF' || code === 'KeyJ' || (code === 'Space' && stage.teachSpace)) c += ' home-guide'
     if (highlight.active.has(code)) c += ' active'
     if (feedback?.code === code) c += feedback.ok ? ' correct-press' : ' wrong-press'
     return c.trim()
@@ -1211,7 +1236,7 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
       {recallShow && <div className="recall-bar" key={idx} style={{ '--ms': showMs + 'ms' }}><i /></div>}
       {recallHide
         ? <RecallMask target={target} typed={typed} />
-        : <TargetText target={target} typed={recallShow ? '' : typed} pendPre={pendPre} tgtRef={tgtRef} />}
+        : <TargetText target={target} typed={recallShow ? '' : typed} pendPre={pendPre} tgtRef={tgtRef} teachSpace={!!(stage.teachSpace || item.reqSpace)} />}
     </div>
 
     <KeyboardView keyClass={keyClass} wrapRef={kbwrapRef} hands={hands} showHands={!noHint && !result} fg={highlight.fg} sfg={highlight.sfg} />
@@ -1254,12 +1279,34 @@ function App() {
     const prev = s.stages[id] || {}
     return { ...s, xp: s.xp + res.gain, stages: { ...s.stages, [id]: { stars: Math.max(prev.stars || 0, res.stars), best: Math.max(prev.best || 0, res.acc), plays: (prev.plays || 0) + 1 } } }
   })
-  const go = st => { setStage(st); setRunKey(k => k + 1) }
+  // ব্রাউজারের ব্যাক বাটন: স্টেজ খোলা থাকলে URL-হ্যাশে (#stage-ID) থাকে, ব্যাক করলে মানচিত্রে ফেরে
+  const inPlay = () => location.hash.startsWith('#stage-')
+  const stageFromHash = () => { const m = /^#stage-(.+)$/.exec(location.hash); return m ? (STAGES.find(x => x.id === m[1]) || null) : null }
+  useEffect(() => {
+    if (inPlay()) history.replaceState(null, '', location.pathname + location.search)
+    const onPop = () => { setStage(stageFromHash()); setRunKey(k => k + 1) }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  // মানচিত্রের স্ক্রোল অবস্থান মনে রাখা — স্টেজ থেকে ফিরলে আগের জায়গায় যেন ফিরে আসে
+  const mapScroll = useRef(0)
+  useEffect(() => {
+    if (stage) return
+    const t = setTimeout(() => { const el = document.querySelector('.gm-root'); if (el) el.scrollTop = mapScroll.current }, 0)
+    return () => clearTimeout(t)
+  }, [stage])
+  const go = st => {
+    const el = document.querySelector('.gm-root'); if (el) mapScroll.current = el.scrollTop
+    setStage(st); setRunKey(k => k + 1)
+    const h = '#stage-' + st.id
+    if (location.hash !== h) { if (inPlay()) history.replaceState(null, '', h); else history.pushState(null, '', h) }
+  }
+  const exitStage = () => { if (inPlay()) history.back(); else setStage(null) }
   const reset = () => { if (window.confirm('সব প্রগ্রেস মুছে নতুন করে শুরু করবেন?')) setSave(s => ({ ...DEFAULT_SAVE, sound: s.sound })) }
 
   if (!stage) return <MapView save={save} onPlay={go} onToggle={toggle} onReset={reset} />
   return <PlayView key={runKey} stage={stage} save={save} nextStage={STAGES[stage.index + 1] || null}
-    onExit={() => setStage(null)} onFinish={onFinish} onGo={go} onRetry={() => setRunKey(k => k + 1)} onToggle={toggle} />
+    onExit={exitStage} onFinish={onFinish} onGo={go} onRetry={() => setRunKey(k => k + 1)} onToggle={toggle} />
 }
 
 export default App
