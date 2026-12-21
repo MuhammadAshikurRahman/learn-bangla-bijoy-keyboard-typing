@@ -1271,7 +1271,7 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
 
 function App() {
   const [save, setSave] = useState(loadSave)
-  const [stage, setStage] = useState(null)
+  const [stage, setStage] = useState(() => STAGES.find(x => '#stage-' + x.id === location.hash) || null)
   const [runKey, setRunKey] = useState(0)
   useEffect(() => { window.__bijoySound = save.sound; persistSave(save) }, [save])
   const toggle = k => setSave(s => ({ ...s, [k]: !s[k] }))
@@ -1283,7 +1283,6 @@ function App() {
   const inPlay = () => location.hash.startsWith('#stage-')
   const stageFromHash = () => { const m = /^#stage-(.+)$/.exec(location.hash); return m ? (STAGES.find(x => x.id === m[1]) || null) : null }
   useEffect(() => {
-    if (inPlay()) history.replaceState(null, '', location.pathname + location.search)
     const onPop = () => { setStage(stageFromHash()); setRunKey(k => k + 1) }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -1299,9 +1298,9 @@ function App() {
     const el = document.querySelector('.gm-root'); if (el) mapScroll.current = el.scrollTop
     setStage(st); setRunKey(k => k + 1)
     const h = '#stage-' + st.id
-    if (location.hash !== h) { if (inPlay()) history.replaceState(null, '', h); else history.pushState(null, '', h) }
+    if (location.hash !== h) { if (inPlay()) history.replaceState(history.state, '', h); else history.pushState({ inApp: true }, '', h) }
   }
-  const exitStage = () => { if (inPlay()) history.back(); else setStage(null) }
+  const exitStage = () => { if (history.state?.inApp) history.back(); else { history.replaceState(null, '', location.pathname + location.search); setStage(null) } }
   const reset = () => { if (window.confirm('সব প্রগ্রেস মুছে নতুন করে শুরু করবেন?')) setSave(s => ({ ...DEFAULT_SAVE, sound: s.sound })) }
 
   if (!stage) return <MapView save={save} onPlay={go} onToggle={toggle} onReset={reset} />
