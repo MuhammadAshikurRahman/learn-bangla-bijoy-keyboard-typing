@@ -176,25 +176,28 @@ button {
 }
 
 .target {
-  flex: 1;
-  min-height: 80px;
-  max-height: 140px;
+  flex: 0 1 auto;
+  min-height: 56px;
+  max-height: 96px;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  font-size: clamp(1.4rem, 2.6vw, 2.2rem);
-  line-height: 1.4;
+  flex-wrap: nowrap;
+  font-size: clamp(1.25rem, 2.2vw, 1.9rem);
+  line-height: 1.35;
   text-align: center;
-  padding: 10px 16px;
+  padding: 8px 14px;
   font-weight: 700;
   background: var(--card);
   border-radius: 12px;
   border: 2px dashed var(--border);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
   letter-spacing: 0.5px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
   font-family: 'Tiro Bangla', serif;
+  scrollbar-width: thin;
 }
 
 .ch {
@@ -255,6 +258,7 @@ button.ghost {
   position: relative;
   overflow: visible;
   padding: 8px;
+  margin-bottom: 36px;
   background: #272e3b;
   border-radius: 12px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.1);
@@ -587,9 +591,9 @@ button.ghost {
 /* ================================================================
    রেসপন্সিভ: কীবোর্ড ও খেলার পর্দা যেন যেকোনো স্ক্রিনে ফিট হয়
    ================================================================ */
-.wrap.play { height: 100dvh; min-height: 0; }
-.wrap.play .target { flex: 1 1 auto; min-height: 64px; max-height: none; }
-.kbwrap { height: clamp(150px, min(calc(100dvh - 300px), 34vw), 340px); }
+.wrap.play { height: 100dvh; min-height: 0; overflow: visible; }
+.wrap.play .target { flex: 0 1 auto; min-height: 48px; max-height: 88px; }
+.kbwrap { height: clamp(210px, min(calc(100dvh - 280px), 34vw), 360px); }
 .k .en { font-size: clamp(10px, 1.1vw, 15px); }
 .k .sh { font-size: clamp(11px, 1.25vw, 17px); }
 .k .nm { font-size: clamp(12px, 1.4vw, 18px); }
@@ -613,8 +617,8 @@ button.ghost {
 }
 
 @media (max-width: 760px) {
-  .wrap.play .target { max-height: 200px; }
-  .kbwrap { height: clamp(230px, 46vh, 330px); }
+  .wrap.play .target { max-height: 72px; min-height: 44px; }
+  .kbwrap { height: clamp(230px, 46vh, 330px); margin-bottom: 28px; }
 }
 
 /* ---- শিরোনামের ফন্ট: FN Mahfuj Raiyan (Unicode) ---- */

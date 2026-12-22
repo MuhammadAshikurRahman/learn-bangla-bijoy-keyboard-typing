@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 
@@ -625,16 +626,18 @@ function SpecialKey({ code, label, wide = false, className = '', keyClass }) {
   )
 }
 
-// ---- হাতের আঙুল ইন্ডিকেটর: দুই হাত কীবোর্ডের ওপর স্বচ্ছভাবে, পরের কী-র আঙুল সেই কী পর্যন্ত বাড়ে ও জ্বলে ----
+// ---- হাতের আঙুল ইন্ডিকেটর: বুড়ো দুই হাতে সমান ও বড়, তালু কীবোর্ডের নিচে ----
 const HOME_KEYS = { lp: 'KeyA', lr: 'KeyS', lm: 'KeyD', li: 'KeyF', ri: 'KeyJ', rm: 'KeyK', rr: 'KeyL', rp: 'Semicolon' }
-const KNUCKLE_DY = { lp: 1.75, lr: 1.6, lm: 1.52, li: 1.62, ri: 1.62, rm: 1.52, rr: 1.6, rp: 1.75 }
+const KNUCKLE_DY = { lp: 1.42, lr: 1.30, lm: 1.22, li: 1.32, ri: 1.32, rm: 1.22, rr: 1.30, rp: 1.42 }
 
 function HandsOverlay({ data, fg, sfg }) {
   if (!data || !data.keys.KeyF || !data.keys.KeyJ || !data.keys.Space) return null
   const { w, h, keys, tgt } = data
   const kw = keys.KeyF.w, kh = keys.KeyF.h
-  const fw = kw * 0.6, tipDy = kh * 0.27
-  const REST = 'rgba(203,213,225,0.17)', ACT = 'rgba(251,146,60,0.82)', SHIFT = 'rgba(96,165,250,0.82)'
+  const fw = kw * 0.48, tipDy = kh * 0.18
+  const extraH = Math.max(28, kh * 0.95)
+  const svgH = h + extraH
+  const REST = 'rgba(226,232,240,0.30)', ACT = 'rgba(251,146,60,0.60)', SHIFT = 'rgba(96,165,250,0.60)'
   const trans = 'transform .16s ease-out, height .16s ease-out, fill .16s ease-out'
 
   const cap = (id, bx, by, tx, ty, width, fill) => {
@@ -660,30 +663,63 @@ function HandsOverlay({ data, fg, sfg }) {
     const homes = fs.map(f => keys[HOME_KEYS[f]])
     if (homes.some(k => !k)) return []
     const pcx = homes.reduce((a, k) => a + k.x, 0) / homes.length
-    const knuckles = fs.map((f, i) => [homes[i].x + (pcx - homes[i].x) * 0.18, homes[i].y + kh * KNUCKLE_DY[f]])
-    const inner = side === 'l' ? knuckles[3] : knuckles[0]            // তর্জনীর গাঁট
-    const tb = [inner[0] + (side === 'l' ? 1 : -1) * kw * 1.05, inner[1] + kh * 1.4]   // বুড়ো আঙুলের গোড়া
+    const knuckles = fs.map((f, i) => [
+      homes[i].x + (pcx - homes[i].x) * 0.18,
+      homes[i].y + kh * KNUCKLE_DY[f]
+    ])
+
     const sp = keys.Space
-    const thumbActive = fg === 'rt' && side === 'r'
-    const thumbTip = [sp.x + (side === 'l' ? -1 : 1) * sp.w * (thumbActive ? 0.03 : 0.2), sp.y + tipDy * 0.3]
-    const xs = knuckles.map(k => k[0]).concat(tb[0])
-    const x0 = Math.min(...xs) - fw * 0.8, x1 = Math.max(...xs) + fw * 0.8
-    const y0 = Math.min(...knuckles.map(k => k[1])) - fw * 0.1
+    const palmTop = Math.min(...knuckles.map(k => k[1])) + kh * 0.12
+    const palmBot = h + extraH * 0.72
+    const palmH = Math.max(kh * 1.35, palmBot - palmTop)
+    const xs = knuckles.map(k => k[0])
+    const x0 = Math.min(...xs) - fw * 0.28
+    const x1 = Math.max(...xs) + fw * 0.28
+    const palmW = x1 - x0
+    const palmRx = fw * 0.95
+
     const out = []
-    out.push(<rect key={side + 'palm'} x={x0} y={y0} width={x1 - x0} height={kh * 4} rx={fw * 0.9} fill={REST} />)
+    out.push(
+      <rect key={side + 'bg'} x={x0 - 2} y={palmTop - 2}
+        width={palmW + 4} height={palmH + 4}
+        rx={palmRx + 1} fill="rgba(15, 23, 42, 0.14)" />
+    )
+    out.push(
+      <rect key={side + 'palm'} x={x0} y={palmTop} width={palmW} height={palmH}
+        rx={palmRx} fill={REST} />
+    )
+
     fs.forEach((f, i) => {
       const t = tipOf(f)
       if (!t) return
       const fill = f === fg ? ACT : f === sfg ? SHIFT : REST
       out.push(cap(f, knuckles[i][0], knuckles[i][1], t[0], t[1], fw, fill))
     })
-    out.push(cap(side + 'thumb', tb[0], tb[1], thumbTip[0], thumbTip[1], fw * 1.08, thumbActive ? ACT : REST))
+
+    // বুড়ো আঙুল: দুই হাতে exact mirror, তালু থেকে হালকা ফাঁকা, নিচের প্রান্ত আরেকটু নিচে ও দৈর্ঘ্য আরেকটু ছোট (রেফারেন্স স্কেচ অনুযায়ী)
+    const dir = side === 'l' ? 1 : -1
+    const palmEdgeX = side === 'l' ? x1 : x0
+    const thumbW = fw * 1.08
+    const thumbBaseX = palmEdgeX + dir * kw * 0.16
+    const thumbBaseY = palmTop + kh * 1.38
+    const thumbActive = fg === 'rt' && side === 'r'
+    const thumbReachX = thumbActive ? kw * 0.70 : kw * 0.84
+    const thumbTipX = palmEdgeX + dir * thumbReachX
+    const thumbTipY = sp.y + (thumbActive ? kh * 0.02 : kh * 0.12)
+    out.push(cap(
+      side + 'thumb',
+      thumbBaseX, thumbBaseY,
+      thumbTipX, thumbTipY,
+      thumbW,
+      thumbActive ? ACT : REST
+    ))
+
     return out
   }
 
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true"
-      style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', zIndex: 150, borderRadius: 12 }}>
+    <svg width={w} height={svgH} viewBox={`0 0 ${w} ${svgH}`} aria-hidden="true"
+      style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', zIndex: 150, overflow: 'visible' }}>
       {hand('l')}
       {hand('r')}
     </svg>
