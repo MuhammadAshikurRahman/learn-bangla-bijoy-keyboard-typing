@@ -42,19 +42,6 @@ const textWidth = (el, str) => {
   if ('letterSpacing' in _mctx) _mctx.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing
   return _mctx.measureText(disp(str)).width
 }
-// টাইপ হওয়া অংশের নিচের সীমা (px, লাইন-বক্সের ওপর থেকে): এর নিচে ু ূ ৃ থাকে, তাই সবুজ ওভারলে সেটুকু ছাঁটা হয়
-const belowCutY = (el, P) => {
-  if (!_mctx || !el) return null
-  textWidth(el, 'x')
-  const cs = getComputedStyle(el)
-  const fs = parseFloat(cs.fontSize) || 16
-  const H = parseFloat(cs.lineHeight) || fs * 1.4
-  const m = _mctx.measureText(disp([...P][0] || P))   // শুধু প্রথম ব্যঞ্জন: ফলার লেজ নিচে নামলেও ু-এর মাথা আগে ছাঁটা পড়ে
-  const A = m.fontBoundingBoxAscent, D = m.fontBoundingBoxDescent
-  if (!(A >= 0) || !(D >= 0)) return H * 0.78
-  const yb = (H - (A + D)) / 2 + A
-  return yb + Math.max(0, m.actualBoundingBoxDescent || 0) + 1
-}
 const BN_PRE = /[\u09BF\u09C7\u09C8\u09CB\u09CC]/g          // বর্ণের আগে (বাঁ দিকে) আঁকা কার: ি ে ৈ এবং ো ৌ-এর বাঁ টুকরো
 const BN_CONS = /[\u0995-\u09B9\u09DC-\u09DF\u09F0\u09F1]/
 // ক্লাস্টারের বাঁ দিকের কার-অংশের (ি ে ৈ / ো ৌ-এর ে) চওড়া: কারসহ ও কার ছাড়া ক্লাস্টারের চওড়ার পার্থক্য
@@ -79,9 +66,12 @@ const chainProgress = (t, pl) => {
   for (let k = 0; k < rest.length; k++) if (BN_CONS.test(rest[k])) last = k
   let chainEnd = last + 1
   if (rest[chainEnd] === '\u09BC') chainEnd++
+  if (rest[chainEnd] === '\u09CD') chainEnd++   // শেষের হসন্তও (ক্) আলাদা ধাপ
   const typedRest = t.slice(0, pl).replace(BN_PRE, '')
   if (typedRest.length === 0 || typedRest.length >= chainEnd) return null
-  return { done: typedRest.replace(/\u09CD$/, ''), remain: rest.slice(typedRest.length).replace(/^\u09CD/, '') }
+  // হসন্ত শুধু তখনই সবুজ হবে যখন সেটি নিজে চাপা হয়েছে (G); আগে শুধু ব্যঞ্জন সবুজ, হসন্ত ধূসর থাকবে
+  const hasTyped = typedRest.endsWith('\u09CD')
+  return { hasTyped, done: typedRest.replace(/\u09CD$/, ''), remain: rest.slice(typedRest.length).replace(hasTyped ? /^\u09CD/ : /^$/, '') }
 }
 
 
@@ -283,8 +273,10 @@ function textToKeys(raw) {
       else post.push(...SIGN_KEYS[sg])
       j++
     }
+    const base = out.length + pre.length   // যুক্তবর্ণের কীগুলো চিহ্নিত: একই যুক্তবর্ণের কীগুলোর আইডি এক, cstep = ক্রম
+    const tagged = body.length > 1 ? body.map((k, n) => ({ ...k, cj: base, cstep: n })) : body
     if (reph) out.push(...pre, ...body, K('KeyA', 1), ...post)   // রেফ: কার → ব্যঞ্জন → রেফ (যেমন ঘূর্ণি: ঘ ূ ি ণ রেফ)
-    else out.push(...pre, ...body, ...post)
+    else out.push(...pre, ...tagged, ...post)
     i = j
   }
   return out
@@ -771,6 +763,9 @@ function TargetText({ target, typed, pendPre, tgtRef, teachSpace }) {
           if (typed.length >= e) {
             return <span key={i} className={`ch ${typed.slice(c.s, e) === c.t ? 'correct' : 'wrong'}`} style={box}>{txt(c.t)}</span>
           }
+          // যুক্তাক্ষর (হসন্তযুক্ত গুচ্ছ): পুরোটা না টাইপ হওয়া পর্যন্ত কোনো অংশ সবুজ হবে না — শুধু ধূসর + কমলা ইন্ডিকেটর
+          // যুক্তাক্ষর: চাপার আগে কোনো রং বা হাইলাইট নয় — শুধু ধূসর লেখা; চাপার সাথে সাথে অংশ-অংশ সবুজ (নিচে chainProgress)
+          if (c.t.includes('\u09CD') && pl === 0) return <span key={i} style={{ ...box, color: 'var(--sub)', opacity: 0.6 }}>{txt(c.t)}</span>
           // ---- বর্তমান অক্ষরগুচ্ছ: টাইপ হওয়া অংশ সবুজ ওভারলে, বাকি অংশ ধূসর + কমলা ইন্ডিকেটর ----
           const el = tgtRef.current
           const okTxt = !(i === 0 && /^[\u0981-\u0983\u09BC\u09BE-\u09CD\u09D7\u09E2\u09E3]/.test(c.t))
@@ -783,42 +778,38 @@ function TargetText({ target, typed, pendPre, tgtRef, teachSpace }) {
             <span className="ch correct" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', whiteSpace: 'pre', background: 'transparent', borderBottom: 0, clipPath: `inset(0px ${Math.max(0, kW - kL)}px 0px 0px)` }}>{disp(c.t)}</span>
           ) : null
           // যুক্তাক্ষরের মাঝপথ: লিগেচার না কেটে টাইপ হওয়া অংশ হসন্তসহ সবুজ, বাকিটা ধূসর (ZWNJ: ত্‍ → ৎ হওয়া ঠেকাতে ZWJ নয়)
-          // রেফ (র্ + ব্যঞ্জন): শব্দের আসল লিগেচার ঠিক রাখতে পুরো গুচ্ছ একবারে আঁকি, শুধু টাইপ-হওয়া অংশ সবুজে ক্লিপ করি।
-          // (আগে র্ ও ZWNJ আলাদা করায় রেফ ব্যঞ্জনের পাশে বসে যেত)
-          if (c.t.startsWith('র\u09CD') && okTxt && pl > 0 && pl < c.t.length) {
-            const W = textWidth(el, c.t), x1 = Math.min(W, textWidth(el, c.t.slice(0, pl)))
+          // রেফ, ু ূ ৃ, ঁ ং ঃ: কিছু না কেটে শুধু টাইপ-হওয়া লেখাটুকুই ধূসর পূর্ণ অক্ষরের ওপরে সবুজে আঁকা হয়,
+          // তাই যেটা এখনো চাপা হয়নি তাতে কোনো রং লাগে না
+          const isReph = c.t.startsWith('র\u09CD')
+          const phalaOnly = /\u09CD[\u09B0\u09AF]/.test(c.t) && !/\u09CD(?![\u09B0\u09AF])/.test(c.t)   // শুধু র-ফলা/য-ফলা
+          const cp = !isReph && !phalaOnly && pl > 0 && okTxt ? chainProgress(c.t, pl) : null
+          if (!cp && pl > 0 && okTxt && (isReph || phalaOnly || /[\u0981-\u0983\u09C1-\u09C4]/.test(c.t))) {
+            // ু ূ ৃ ও র-ফলা টাইপ চলাকালে জোড়া রূপ (গু শু প্র ক্র) বন্ধ রাখা, যাতে ওপরের সবুজ অক্ষর নিচের ধূসরটার সাথে হুবহু মেলে
+            const off = [/[\u09C1-\u09C4]/.test(c.t) && '"blws" 0, "psts" 0, "liga" 0, "clig" 0', c.t.includes('\u09CD\u09B0') && '"vatu" 0'].filter(Boolean).join(', ')
+            const plain = off ? { fontFeatureSettings: off } : null
             return (
-              <span key={i} className="ch cur" style={box}>
-                <span style={{ color: 'var(--sub)', opacity: 0.6, display: 'inline-block', whiteSpace: 'pre' }}>{disp(c.t)}</span>
-                <span className="ch correct" style={{
-                  position: 'absolute', left: 0, top: 0, pointerEvents: 'none', whiteSpace: 'pre', background: 'transparent', borderBottom: 0,
-                  clipPath: `inset(0px ${Math.max(0, W - x1)}px 0px 0px)`
-                }}>{disp(c.t)}</span>
+              <span key={i} className="ch cur" style={{ ...box, ...plain }}>
+                <span style={{ color: 'var(--sub)', opacity: 0.45, display: 'inline-block', whiteSpace: 'pre', ...plain }}>{disp(c.t)}</span>
+                <span className="ch correct" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', whiteSpace: 'pre', background: 'transparent', borderBottom: 0, ...plain }}>{disp(typed.slice(c.s, e))}</span>
               </span>
             )
           }
-          const cp = pl > 0 && okTxt ? chainProgress(c.t, pl) : null
           if (cp) {
-            return (
-              <span key={i} className="ch cur" style={{ ...box, paddingLeft: karOv ? kL : 0 }}>
-                {karOv}
-                <span className="ch correct">{disp(cp.done) + '\u09CD\u200C'}</span>
-                <span style={{ color: 'var(--sub)', opacity: 0.45 }}>{disp(cp.remain)}</span>
-              </span>
-            )
-          }
-          // নিচের কার (ু ূ ৃ) বাকি: পুরো গুচ্ছ আসল জায়গায় ধূসর, ওপরে একই পুরো টেক্সট সবুজ কিন্তু নিচের কার-অংশ ছাঁটা
-          const nxt = pl > 0 && okTxt ? c.t[pl] : null
-          if (nxt && /[\u09C1-\u09C4]/.test(nxt)) {
-            const yc = belowCutY(el, c.t.slice(0, pl))
+            // যুক্তাক্ষরের মাঝপথ: G দিয়ে জোড়া লাগে এমন হসন্ত ভেঙে (স্‌ত) দেখানো, যাতে ধাপে ধাপে রং হয়:
+            // ব্যঞ্জন → হসন্ত → পরের ব্যঞ্জন। র-ফলা/য-ফলা এক কী-তে হয়, তাই সেগুলো ভাঙা হয় না।
+            const split = x => x.replace(/\u09CD(?![\u09B0\u09AF])/g, '\u09CD\u200C')
+            const full = c.t.replace(BN_PRE, '')
+            const done = c.t.slice(0, pl).replace(BN_PRE, '')
+            const pre = c.t.match(/[\u09BF\u09C7\u09C8\u09CB\u09CC]/)?.[0]
+            const left = pre === '\u09CB' || pre === '\u09CC' ? '\u09C7' : pre          // বাঁ পাশের কার
+            const right = pre === '\u09CB' ? '\u09BE' : pre === '\u09CC' ? '\u09D7' : ''  // ো/ৌ-এর ডান অংশ
             return (
               <span key={i} className="ch cur" style={box}>
-                <span style={{ color: 'var(--sub)', opacity: 0.6, display: 'inline-block', whiteSpace: 'pre' }}>{disp(c.t)}</span>
-                {karOv}
-                <span className="ch correct" style={{
-                  position: 'absolute', left: 0, top: 0, pointerEvents: 'none', whiteSpace: 'pre', background: 'transparent', borderBottom: 0,
-                  clipPath: yc != null ? `inset(0px 0px calc(100% - ${yc}px) 0px)` : 'none'
-                }}>{disp(c.t)}</span>
+                {left && <span className={pendPre ? 'ch correct' : ''} style={{ display: 'inline-block', background: 'transparent', borderBottom: 0 }}>{'\u00A0' + left}</span>}
+                <span style={{ position: 'relative', display: 'inline-block', whiteSpace: 'pre', ...(c.t.includes('\u09CD\u09B0') ? { fontFeatureSettings: '"vatu" 0' } : null) }}>
+                  <span style={{ color: 'var(--sub)', opacity: 0.45 }}>{disp(split(full) + right)}</span>
+                  <span className="ch correct" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', whiteSpace: 'pre', background: 'transparent', borderBottom: 0 }}>{disp(split(done))}</span>
+                </span>
               </span>
             )
           }
@@ -834,7 +825,8 @@ function TargetText({ target, typed, pendPre, tgtRef, teachSpace }) {
           const dim = isClip && pl > 0 ? 0.35 : 0.6
           // কার/চিহ্ন (া ি ী ু ূ ৃ ে ৈ ো ৌ ঁ ং ঃ) থাকলে সবক্ষেত্রে ী-এর মতোই বেস কাটা হয় না, শুধু সবুজ ওভারলে বসে
           const marksOverlap = /[\u0981-\u0983\u09BE-\u09CC\u09D7]/.test(c.t)
-          const hideBase = pl > 0 && !marksOverlap && x1 > x0
+          const ligOv = pl > 0 && c.t.includes('\u09CD') && !marksOverlap   // ্ আছে এমন গুচ্ছ: সবুজ ও ধূসর একই গ্লিফ থেকে
+          const hideBase = pl > 0 && !marksOverlap && !ligOv && x1 > x0   // যুক্তাক্ষরে ধূসর পুরোটাই থাকে, সবুজ শুধু ওপরে ঢাকে
           const baseClip = hideBase ? `inset(0px 0px 0px ${x1}px)` : 'none'
           const leftClip = hideBase && x0 > 0.5 ? `inset(0px ${Math.max(0, W - x0)}px 0px 0px)` : null
           // বাকি (এখনো টাইপ করার) অংশগুলোর ইন্ডিকেটর
@@ -855,9 +847,12 @@ function TargetText({ target, typed, pendPre, tgtRef, teachSpace }) {
               <span style={{ ...baseStyle, display: 'inline-block', whiteSpace: 'pre', clipPath: baseClip }}>{disp(c.t)}</span>
               {leftClip && <span style={{ ...absFill, ...baseStyle, clipPath: leftClip }}>{disp(c.t)}</span>}
               {karOv}
-              {pl > 0 && (
+              {pl > 0 && (ligOv ? (
+                // যুক্তাক্ষর/র-ফলার ভেতরে: সবুজ অংশ ধূসর অক্ষরের হুবহু একই গ্লিফ থেকে কেটে নেওয়া হয়, আলাদা প্রিফিক্স আঁকা হয় না
+                <span className={`ch ${state}`} style={{ ...absFill, clipPath: `inset(0px ${Math.max(0, W - Math.min(x1, W - textWidth(el, c.t.slice(pl))))}px 0px 0px)` }}>{disp(c.t)}</span>
+              ) : (
                 <span className={`ch ${state}`} style={{ ...absFill, left: L }}>{disp(P)}</span>
-              )}
+              ))}
             </span>
           )
         })}
@@ -1152,16 +1147,19 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
     const hasCons = /[\u0985-\u09B9\u09DC-\u09DF]/.test(item.text)
     const preNote = (preKarOf(nk) && item.keys.length > 1 && hasCons) ? ' — কার আগে, তারপর ব্যঞ্জন' : ''
     // একাধিক কী দিয়ে এক অক্ষর (আ = G+F, ই = G+D, ঈ = G+Shift+D, ো = C+F): ধাপগুলো আগে বলে দেওয়া
-    const pairAt = kp => { const a = item.keys[kp], b = item.keys[kp + 1]; return !!(a && b && b.c !== 'Space' && ((a.c === 'KeyG' && !a.s) || (a.c === 'KeyC' && !a.s && ((b.c === 'KeyF' && !b.s) || (b.c === 'KeyX' && b.s))))) }
+    const pairAt = kp => { const a = item.keys[kp], b = item.keys[kp + 1]; return !!(a && b && !a.cj && b.c !== 'Space' && ((a.c === 'KeyG' && !a.s) || (a.c === 'KeyC' && !a.s && ((b.c === 'KeyF' && !b.s) || (b.c === 'KeyX' && b.s))))) }
     const isFirst = pairAt(keyPos), isSecond = keyPos > 0 && pairAt(keyPos - 1)
     const pa = isFirst ? item.keys[keyPos] : isSecond ? item.keys[keyPos - 1] : null
     const pb = isFirst ? item.keys[keyPos + 1] : isSecond ? item.keys[keyPos] : null
-    const seqWord = k => k.s ? 'Shift চেপে ধরে <b>' + engLabel(k.c) + '</b>' : '<b>' + engLabel(k.c) + '</b>'
-    const groupKey = (isFirst || isSecond) ? engLabel(pa.c) + ' + ' + (pb.s ? 'Shift+' : '') + engLabel(pb.c) : ''
-    const groupNote = isFirst ? '🔗 দুটি কী মিলে এক অক্ষর — আগে <b>' + engLabel(pa.c) + '</b>, তারপর ' + seqWord(pb) + '। ' : isSecond ? '🔗 দ্বিতীয় ধাপ — ' : ''
+    const seqLbl = k => k.s ? '(Shift+' + engLabel(k.c) + ')' : engLabel(k.c)
+    const cjRun = nk.cj !== undefined ? item.keys.filter(k => k.cj === nk.cj) : null
+    const cjSeq = cjRun ? cjRun.map(seqLbl).join(' + ') : ''
+    const cjShift = nk.s ? `আগে <b>${HANDNAME[(fGroup && fGroup[0] === 'l') ? 'rp' : 'lp']}</b> দিয়ে <b>Shift</b> চেপে ধরুন, তারপর ` : ''
+    const cjNote = cjRun ? (nk.cstep === 0 ? `🔗 যুক্তবর্ণের ক্রম: <b>${cjSeq}</b>। 👋 প্রথমে ${cjShift}<b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন` : `👋 এবার ${cjShift}<b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন`) : ''
+    const groupNote = isFirst ? `🔗 দুটি কী মিলে এক অক্ষর <b>(${seqLbl(pa)} + ${seqLbl(pb)})</b> — আগে <b>${seqLbl(pa)}</b>, তারপর <b>${seqLbl(pb)}</b>। এখন ` : isSecond ? '🔗 দ্বিতীয় ধাপ — এবার ' : ''
     return {
-      active, instruction: groupNote + (nk.s ? `👋 আগে <b>${HANDNAME[(fGroup && fGroup[0] === 'l') ? 'rp' : 'lp']}</b> দিয়ে <b>Shift</b> চেপে ধরুন, তারপর <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন` : `👋 <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন${preNote}`),
-      key: groupKey || (nk.s ? `Shift+${enLbl}` : enLbl), bn: bnOut, hand, pointer: true, code: nk.c, fg: fGroup, sfg: nk.s ? ((fGroup && fGroup[0] === 'l') ? 'rp' : 'lp') : null
+      active, instruction: cjRun ? cjNote : groupNote + (nk.s ? `👋 আগে <b>${HANDNAME[(fGroup && fGroup[0] === 'l') ? 'rp' : 'lp']}</b> দিয়ে <b>Shift</b> চেপে ধরুন, তারপর <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন` : `👋 <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন${preNote}`),
+      key: nk.s ? `Shift+${enLbl}` : enLbl, bn: bnOut, hand, pointer: true, code: nk.c, fg: fGroup, sfg: nk.s ? ((fGroup && fGroup[0] === 'l') ? 'rp' : 'lp') : null
     }
   }, [item, keyPos, completed, result, stage, recallShow, recallHide])
 
@@ -1248,7 +1246,7 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
       setPressed(np); setPendPre(cr.hidden); setTyped(shown); setKeyPos(kp)
 
       const now = Date.now(), s0 = stRef.current
-      const gap = (pressed.length > 0 && s0.last) ? Math.min(now - s0.last, 2000) : 0  // আইটেম শুরুর পর প্রথম কী-চাপের আগের ভাবনার সময় সক্রিয় ধরা হবে না
+      const gap = s0.last ? Math.min(now - s0.last, 2000) : 0
       const combo = s0.combo + 1
       let s1 = { ...s0, correct: s0.correct + 1, combo, maxCombo: Math.max(s0.maxCombo, combo), xp: s0.xp + 1, active: s0.active + gap, last: now, startAt: s0.startAt || now }
       const finished = item.virtual ? last : (last && cr.text === target)
