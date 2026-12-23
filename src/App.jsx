@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 
@@ -12,12 +11,16 @@ const cleanBanglaChar = (str) => {
   return disp(str.replace(/\u25CC/g, '').replace(/^([\u0981-\u0983\u09BC\u09BE-\u09CD\u09D7\u09E2\u09E3])/, '\u00A0$1'));
 };
 
+// tip/বাবল লেখা: ডটেড সার্কেল মুছে, একা ফলা-চিহ্নের আগে NBSP বসানো (যেমন "(্য)")
+const tipText = (str) => disp((str || '').replace(/\u25CC/g, '')
+  .replace(/(^|[^\u0985-\u09B9\u09CE\u09DC-\u09DF])([\u09BC\u09BE-\u09CD\u09D7\u09E2\u09E3])/g, '$1\u00A0$2'))
+
 // টার্গেট টেক্সটকে অক্ষরগুচ্ছে (ব্যঞ্জন+যুক্তাক্ষর/ফলা+কার) ভাগ করা — শেপিং ঠিক রাখতে
 const BN_C = '[\\u0995-\\u09B9\\u09DC-\\u09DF\\u09F0\\u09F1]'
 const BN_CLUSTER = new RegExp(
   '(?:[\\u0985-\\u09B9\\u09CE\\u09DC-\\u09DF\\u09F0\\u09F1]\\u09BC?(?:\\u09CD' + BN_C + '\\u09BC?)*\\u09CD?' +
   '|(?:\\u09CD' + BN_C + '\\u09BC?)+)' +
-  '[\\u09BC\\u09BE-\\u09CC\\u09D7\\u09E2\\u09E3]*[\\u0981-\\u0983]?|[\\u0981-\\u0983\\u09BC\\u09BE-\\u09CC\\u09D7\\u09E2\\u09E3]+|[\\s\\S]', 'g')
+  '[\\u09BC\\u09BE-\\u09CC\\u09D7\\u09E2\\u09E3]*[\\u0981-\\u0983]?|[\\u0981-\\u0983\\u09BC\\u09BE-\\u09CC\\u09D7\\u09E2\\u09E3]|[\\s\\S]', 'g')
 const splitClusters = (str) => {
   const out = []; let pos = 0
   for (const m of str.matchAll(BN_CLUSTER)) { out.push({ t: m[0], s: pos }); pos += m[0].length }
@@ -399,7 +402,7 @@ const CURRICULUM = [
       ST('ক + কার', '🎯', 'আসল ট্রেনিং শুরু! ি ে ৈ ো — আগে কার, তারপর ক।', [
         R('সব কার', ['কা কি কী কু কূ কৃ কে কৈ কো কৌ']),
         R('একটি করে', ['কা', 'কি', 'কী', 'কু', 'কূ', 'কৃ', 'কে', 'কৈ', 'কো', 'কৌ'].map(x => rep(x, 5)))]),
-      ST('ফলা চিনি', '🔀', 'শুধু ফলা-চিহ্ন: য (্য), র (্র), ল (্ল), ব (্ব), ম (্ম), ন/ণ (্ন/্ণ)।', [
+      ST('ফলা চিনি', '🔀', 'শুধু ফলা-চিহ্ন: য ( ্য ), র ( ্র ), ল ( ্ল ), ব ( ্ব ), ম ( ্ম ), ন/ণ ( ্ন/্ণ )।', [
         R('ফলা চিনি', ['্য', '্র', '্ল', '্ব', '্ম', '্ন', '্ণ'].map(x => rep(x, 3))),
         R('বারবার', [rep('্য', 6), rep('্র', 6)])]),
       ST('ফলা জোড়া', '👯', 'কাছাকাছি ফলাগুলো জোড়ায় জোড়ায়।', [
@@ -549,9 +552,9 @@ const CURRICULUM = [
         R('বাক্য', ['ঘূর্ণিঝড়ে ঊষা বক্ষে ঈগল অনুঃ ছায়া ঐ প্রৌঢ় ঋভু মঞ্চে উঠে ঔদার্য খোঁজে ওই। ডিঙা ঢং তফাৎ আশা এ ধারটা থেকে হাসা।', 'এটা আমার বই।', 'আমার নাম রহিম।']),
         R('ফলাসহ বাক্য', ['প্রতিদিন সকালে শ্রমিকেরা কাজে যান।', 'আমার প্রিয় রং নীল।', 'ব্যাপক বৃষ্টির পর গ্রামে প্রবেশ করুন।']),
         R('সব মিলিয়ে', ['ঐক্যই আমাদের শক্তি।', 'আকাশে ক্রমশ মেঘ জমছে।', 'উৎসবের দিনে সবাই আনন্দে আছে।']),
-        R('চিহ্ন ও রেফসহ', ['সংখ্যা বাড়ছে, তর্ক না করে কাজ করুন।', 'আজ চাঁদ উঠেছে।', 'ধর্ম ও কর্মে সবাই এক।'])]),
+        R('চিহ্ন ও রেফসহ', ['সংখ্যা বাড়ছে, তর্ক না করে কাজ করুন।', 'আজ চাঁদ উঠেছে।', 'ধর্ম ও কর্মে সবাই এক।'])], { mode: 'word' }),
       ST('চূড়ান্ত পরীক্ষা 🎯', '🏆', 'কোনো ইঙ্গিত নেই — শেখা সবকিছু কাজে লাগান!', [
-        R('পরীক্ষা', ['বাবা বাজারে যান। এটা আমার বই। আমার নাম রহিম।', 'বর্ষামুখর দিন শেষে, ঊর্দ্ধপানে চেয়ে যখন আষাঢ়ে গল্প শোনাতে বসে ওসমান ভুঁইঞা, ঈষান কোণে তখন অন্ধকার মেঘের আড়ম্বর, সবুজে ঋদ্ধ বনভূমির নির্জনতা চিরে থেকে থেকে ঐরাবতের ডাক, মাটির উপর শুকনো পাতা ঝরে পড়ে ঔদাসীন্যে, এবং তারই ফাঁকে জমে থাকা ঢের পুরোনো গভীর দুঃখ হঠাৎ যেন বৃষ্টিতে ধুয়ে মুছে ধূসর জীবনে রঙধনু এনে দেয়।', 'ঐক্যই আমাদের শক্তি। আকাশে ক্রমশ মেঘ জমছে।'])], { noHint: true })
+        R('পরীক্ষা', ['বাবা বাজারে যান। এটা আমার বই। আমার নাম রহিম।', 'বর্ষামুখর দিন শেষে, ঊর্দ্ধপানে চেয়ে যখন আষাঢ়ে গল্প শোনাতে বসে ওসমান ভুঁইঞা, ঈষান কোণে তখন অন্ধকার মেঘের আড়ম্বর, সবুজে ঋদ্ধ বনভূমির নির্জনতা চিরে থেকে থেকে ঐরাবতের ডাক, মাটির উপর শুকনো পাতা ঝরে পড়ে ঔদাসীন্যে, এবং তারই ফাঁকে জমে থাকা ঢের পুরোনো গভীর দুঃখ হঠাৎ যেন বৃষ্টিতে ধুয়ে মুছে ধূসর জীবনে রঙধনু এনে দেয়।', 'ঐক্যই আমাদের শক্তি। আকাশে ক্রমশ মেঘ জমছে।'])], { noHint: true, mode: 'exam' })
     ] }
 ]
 
@@ -649,7 +652,7 @@ function HandsOverlay({ data, fg, sfg }) {
   }
 
   const tipOf = f => {
-    if (f === fg && tgt) return [tgt.x, tgt.y + tipDy]
+    if (f === fg && tgt) return [tgt.x, tgt.y - kh * 0.1]
     if (f === sfg) {
       const sk = (f[0] === 'r') ? keys.ShiftRight : keys.ShiftLeft
       if (sk) return [sk.x, sk.y + tipDy]
@@ -663,10 +666,18 @@ function HandsOverlay({ data, fg, sfg }) {
     const homes = fs.map(f => keys[HOME_KEYS[f]])
     if (homes.some(k => !k)) return []
     const pcx = homes.reduce((a, k) => a + k.x, 0) / homes.length
-    const knuckles = fs.map((f, i) => [
-      homes[i].x + (pcx - homes[i].x) * 0.18,
-      homes[i].y + kh * KNUCKLE_DY[f]
-    ])
+    // গাঁট: স্বাভাবিক জায়গায় থাকে, কিন্তু সক্রিয় আঙুল নিচের/পাশের সারিতে গেলে গাঁটও সেদিকে সরে যায়
+    // যাতে আঙুল কখনো উল্টো বা চ্যাপ্টা না হয় (Z, X, M-এ আগে এমনটাই হতো)
+    const knuckles = fs.map((f, i) => {
+      let bx = homes[i].x + (pcx - homes[i].x) * 0.18
+      let by = homes[i].y + kh * KNUCKLE_DY[f]
+      const t = (f === fg || f === sfg) ? tipOf(f) : null
+      if (t) {
+        bx += (t[0] - homes[i].x) * 0.25
+        by = Math.max(by, t[1] + kh * 0.7)
+      }
+      return [bx, by]
+    })
 
     const sp = keys.Space
     const palmTop = Math.min(...knuckles.map(k => k[1])) + kh * 0.12
@@ -1064,8 +1075,14 @@ function MapView({ save, onPlay, onToggle, onReset }) {
 }
 
 // ---------------- খেলার পর্দা ----------------
-const ZERO = { correct: 0, wrong: 0, combo: 0, maxCombo: 0, xp: 0, done: 0, active: 0, last: 0 }
+const ZERO = { correct: 0, wrong: 0, combo: 0, maxCombo: 0, xp: 0, done: 0, active: 0, last: 0, wtot: 0, startAt: 0 }
 const REAL_KEY = /^(Key|Digit|Space$|Comma$|Period$|Slash$|Semicolon$|Quote$|Backslash$|Bracket|Minus$|Equal$|Backquote$)/
+// স্টেজের ধরন: word (বাক্য) ও exam (চূড়ান্ত পরীক্ষা) স্টেজে স্পষ্ট mode দেওয়া; বাকি সব key
+const stageMode = stage => stage.mode || 'key'
+
+// শব্দ-ভিত্তিক WPM: শেষ হওয়া সর্বমোট পূর্ণ শব্দ ÷ পূর্ণ সময় (প্রথম কী-চাপ থেকে এখন পর্যন্ত)
+const wordWpm = (s, now) => { const mins = s.startAt ? (now - s.startAt) / 60000 : 0; return mins > 0.001 ? Math.round(s.wtot / mins) : 0 }
+const wcount = t => t.trim().split(/\s+/).filter(Boolean).length
 
 function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onToggle }) {
   const items = stage.items
@@ -1107,7 +1124,10 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
   useEffect(() => () => { clearTimeout(advTimer.current); clearTimeout(peekTimer.current); clearTimeout(fbTimer.current) }, [])
 
   const acc = (st.correct + st.wrong) ? Math.round(st.correct * 100 / (st.correct + st.wrong)) : 100
-  const liveWpm = st.active > 1500 ? Math.round(st.correct / 5 / (st.active / 60000)) : 0
+  const mode = stageMode(stage)
+  const liveWpm = mode === 'key'
+    ? (st.active > 1500 ? Math.round(st.correct / 5 / (st.active / 60000)) : 0)
+    : (st.wtot > 0 ? wordWpm(st, Date.now()) : 0)
   const ri = rankInfo(save.xp + st.xp)
 
   const highlight = useMemo(() => {
@@ -1123,10 +1143,19 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
     const enLbl = engLabel(nk.c) === 'Space' ? 'স্পেসবার' : engLabel(nk.c)
     const bnOut = nk.c === 'KeyG' && !nk.s ? '(যুক্তাক্ষর/স্বরবর্ণ লিঙ্কার)' : (KM[nk.c] ? KM[nk.c][nk.s] : (nk.c === 'Space' ? '␣' : ''))
     if (nk.s) active.add((fGroup && fGroup[0] === 'l') ? 'ShiftRight' : 'ShiftLeft')
-    const preNote = (preKarOf(nk) && item.keys.length > 1) ? ' — কার আগে, তারপর ব্যঞ্জন' : ''
+    const hasCons = /[\u0985-\u09B9\u09DC-\u09DF]/.test(item.text)
+    const preNote = (preKarOf(nk) && item.keys.length > 1 && hasCons) ? ' — কার আগে, তারপর ব্যঞ্জন' : ''
+    // একাধিক কী দিয়ে এক অক্ষর (আ = G+F, ই = G+D, ঈ = G+Shift+D, ো = C+F): ধাপগুলো আগে বলে দেওয়া
+    const pairAt = kp => { const a = item.keys[kp], b = item.keys[kp + 1]; return !!(a && b && b.c !== 'Space' && ((a.c === 'KeyG' && !a.s) || (a.c === 'KeyC' && !a.s && ((b.c === 'KeyF' && !b.s) || (b.c === 'KeyX' && b.s))))) }
+    const isFirst = pairAt(keyPos), isSecond = keyPos > 0 && pairAt(keyPos - 1)
+    const pa = isFirst ? item.keys[keyPos] : isSecond ? item.keys[keyPos - 1] : null
+    const pb = isFirst ? item.keys[keyPos + 1] : isSecond ? item.keys[keyPos] : null
+    const seqWord = k => k.s ? 'Shift চেপে ধরে <b>' + engLabel(k.c) + '</b>' : '<b>' + engLabel(k.c) + '</b>'
+    const groupKey = (isFirst || isSecond) ? engLabel(pa.c) + ' + ' + (pb.s ? 'Shift+' : '') + engLabel(pb.c) : ''
+    const groupNote = isFirst ? '🔗 দুটি কী মিলে এক অক্ষর — আগে <b>' + engLabel(pa.c) + '</b>, তারপর ' + seqWord(pb) + '। ' : isSecond ? '🔗 দ্বিতীয় ধাপ — ' : ''
     return {
-      active, instruction: nk.s ? `👋 আগে <b>${HANDNAME[(fGroup && fGroup[0] === 'l') ? 'rp' : 'lp']}</b> দিয়ে <b>Shift</b> চেপে ধরুন, তারপর <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন` : `👋 <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন${preNote}`,
-      key: nk.s ? `Shift+${enLbl}` : enLbl, bn: bnOut, hand, pointer: true, code: nk.c, fg: fGroup, sfg: nk.s ? ((fGroup && fGroup[0] === 'l') ? 'rp' : 'lp') : null
+      active, instruction: groupNote + (nk.s ? `👋 আগে <b>${HANDNAME[(fGroup && fGroup[0] === 'l') ? 'rp' : 'lp']}</b> দিয়ে <b>Shift</b> চেপে ধরুন, তারপর <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন` : `👋 <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন${preNote}`),
+      key: groupKey || (nk.s ? `Shift+${enLbl}` : enLbl), bn: bnOut, hand, pointer: true, code: nk.c, fg: fGroup, sfg: nk.s ? ((fGroup && fGroup[0] === 'l') ? 'rp' : 'lp') : null
     }
   }, [item, keyPos, completed, result, stage, recallShow, recallHide])
 
@@ -1165,7 +1194,8 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
     const gateFail = !!stage.gate && a < stage.gate
     const stars = gateFail ? 0 : a >= 95 ? 3 : a >= 85 ? 2 : 1
     const mins = s.active / 60000
-    const wpm = mins > 0.001 ? Math.round(s.correct / 5 / mins) : 0
+    const keyWpm = mins > 0.001 ? Math.round(s.correct / 5 / mins) : 0
+    const wpm = stageMode(stage) === 'key' ? keyWpm : wordWpm(s, Date.now())
     const prev = save.stages[stage.id] || {}
     const bonus = stars > 0 ? ((prev.stars || 0) === 0 ? 25 : 0) + 10 * Math.max(0, stars - (prev.stars || 0)) : 0
     const res = { acc: a, stars, wpm, gain: s.xp + bonus, bonus, maxCombo: s.maxCombo, gateFail, newBest: stars > (prev.stars || 0) }
@@ -1214,9 +1244,10 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
       const now = Date.now(), s0 = stRef.current
       const gap = s0.last ? Math.min(now - s0.last, 2000) : 0
       const combo = s0.combo + 1
-      let s1 = { ...s0, correct: s0.correct + 1, combo, maxCombo: Math.max(s0.maxCombo, combo), xp: s0.xp + 1, active: s0.active + gap, last: now }
+      let s1 = { ...s0, correct: s0.correct + 1, combo, maxCombo: Math.max(s0.maxCombo, combo), xp: s0.xp + 1, active: s0.active + gap, last: now, startAt: s0.startAt || now }
       const finished = item.virtual ? last : (last && cr.text === target)
       if (finished) s1 = { ...s1, done: s1.done + 1, xp: s1.xp + 3 }
+      if (finished && !item.virtual) s1 = { ...s1, wtot: s1.wtot + wcount(target) }
       setStats(s1)
       const milestone = [10, 25, 50, 100, 200, 400].includes(combo)
       if (milestone) { say(`কম্বো ×${toBn(combo)}! 🔥 থামবেন না!`, 'combo'); playSound('combo') }
@@ -1256,7 +1287,7 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
 
     <div className="say">
       <span className="bird">{ri.cur.e}</span>
-      <div className={`bub ${msg.k}`} key={msg.n}>{msg.t}</div>
+      <div className={`bub ${msg.k}`} key={msg.n}>{tipText(msg.t)}</div>
     </div>
 
     <div className="instrbar">
