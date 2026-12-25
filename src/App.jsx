@@ -75,6 +75,125 @@ const chainProgress = (t, pl) => {
 }
 
 
+// ---- ধাপে ধাপে রং (পু গু রু পৃ প্র ম্র ক্য ...) ----
+// লেখাটা সবসময় ফন্টের স্বাভাবিক রূপেই থাকে; এখানে শুধু রঙের একটা ছবি বানানো হয়, যা অক্ষরের ভেতরে বসে।
+// টাইপ হওয়া অংশ (যেমন প) পূর্ণ অক্ষরের (প্র) ভেতরে যেখানে সবচেয়ে ভালো মেলে, শুধু সেই জায়গাটুকু সবুজ হয়।
+// Tiro Bangla-র যুক্ত গ্লিফে (ক্র, প্র ...) র-ফলার অংশটুকু, ফন্ট ইউনিটে (১০০০ = ১em, y ওপরের দিকে)
+const PHALA_SHAPES = {
+  'ক': 'M486 -4L477 4L459 14L415 24L352 24L226 16L185 18L137 32L103 50L82 68L38 111L26 129L10 168L4 200L4 242L8 262L22 308L38 339L70 370L79 370L102 356L132 325L118 292L112 260L112 221L120 195L128 178L153 168L180 162L351 164L372 160L425 144L458 124L486 99Z',
+  'খ': 'M549 -10L540 -4L513 4L487 8L408 8L279 0L227 0L180 6L143 18L115 30L89 48L44 93L30 111L10 152L4 183L6 233L16 281L34 320L70 358L79 358L102 344L132 313L124 297L114 260L112 207L120 180L126 166L146 156L173 148L217 144L336 150L403 150L435 146L466 138L493 128L510 120L524 109L548 76L550 8Z',
+  'গ': 'M560 14L547 28L532 38L515 44L495 48L472 50L393 50L255 40L208 44L163 54L115 74L87 96L42 140L26 163L10 198L4 232L6 284L16 329L32 365L64 396L73 396L96 382L126 351L116 324L112 304L112 255L118 227L128 209L146 198L165 192L199 186L225 186L331 190L393 190L427 186L469 178L508 160L529 146L556 122L562 17Z',
+  'ঘ': 'M514 -10L505 -4L478 4L451 8L371 8L291 2L240 0L193 4L155 12L134 20L105 36L83 54L48 89L30 112L16 138L6 169L4 223L10 256L18 288L36 324L70 360L79 360L102 344L132 314L124 298L114 261L112 208L116 188L126 167L142 156L189 146L226 144L304 148L367 148L392 146L451 130L487 112L514 81Z',
+  'ঙ': 'M458 -140L440 -134L407 -128L335 -128L246 -134L195 -134L150 -128L122 -118L102 -106L87 -96L38 -44L26 -23L16 12L14 58L16 72L28 111L42 139L76 172L85 172L107 158L138 128L132 119L126 104L122 78L122 46L130 22L139 18L151 14L191 10L335 12L391 2L417 -8L446 -26L474 -52Z',
+  'চ': 'M442 -164L421 -144L397 -134L378 -130L364 -128L300 -128L214 -134L167 -134L135 -130L114 -124L85 -108L72 -98L38 -65L26 -48L14 -24L8 -3L4 14L6 68L18 107L32 135L66 168L75 168L97 154L128 124L122 115L116 100L112 74L112 42L120 17L140 12L172 10L243 14L288 14L316 10L353 0L372 -8L408 -30L408 18L438 48L444 -147Z',
+  'ছ': 'M471 -112L428 -102L354 -102L238 -110L188 -110L143 -104L101 -88L75 -68L30 -22L14 8L10 20L4 48L6 91L14 126L30 157L66 196L75 196L97 182L128 151L122 142L116 127L112 101L112 69L120 46L131 40L144 36L185 32L294 38L352 38L404 28L427 20L451 10L478 -9Z',
+  'জ': 'M257 -82L195 -76L156 -66L123 -52L98 -38L81 -24L36 21L24 40L10 73L6 95L6 137L10 161L20 194L32 216L63 248L72 248L95 232L126 202L120 189L114 167L112 125L118 102L124 88L139 78L176 66L224 62L278 64L406 72L479 72L510 68L546 58L584 40L602 26L599 -80L568 -70L542 -66L467 -66L335 -78Z',
+  'ঝ': 'M511 -4L486 4L460 8L379 8L297 2L244 0L214 2L196 4L149 16L126 26L101 40L84 54L34 106L20 131L8 161L4 183L6 234L12 266L18 288L36 324L70 360L79 360L102 344L132 314L120 283L112 246L112 208L116 192L124 170L132 164L153 154L193 146L231 146L313 150L377 150L409 146L453 134L470 126L497 110L504 104L512 92Z',
+  'ঞ': 'M742 -186L728 -176L717 -170L682 -162L600 -160L547 -164L511 -170L442 -174L416 -174L383 -168L353 -160L334 -150L316 -138L274 -96L266 -85L252 -56L248 -33L248 -3L256 34L270 66L283 80L332 84L362 54L354 27L352 -6L356 -20L369 -26L395 -32L431 -34L475 -32L549 -22L596 -22L639 -30L682 -44L722 -70L739 -84L742 -83Z',
+  'ট': 'M439 -134L417 -114L393 -104L374 -100L360 -98L292 -98L213 -104L167 -104L135 -100L114 -94L85 -78L72 -68L38 -34L26 -17L14 7L8 28L4 45L6 99L18 138L32 166L66 200L75 200L97 186L128 155L122 146L116 131L112 105L112 73L120 48L140 42L172 40L284 44L312 40L349 30L368 22L404 0L404 48L434 78L440 -112Z',
+  'ঠ': 'M423 -130L406 -124L373 -118L308 -118L217 -124L170 -124L138 -120L112 -112L93 -102L74 -88L26 -38L14 -14L8 8L4 24L6 78L18 117L32 145L66 178L75 178L97 164L128 134L122 125L116 110L112 84L112 52L116 36L120 28L134 22L167 18L250 22L297 22L325 18L374 4L410 -16L436 -39Z',
+  'ড': 'M482 -110L467 -104L432 -98L356 -98L264 -104L210 -104L164 -98L120 -80L94 -62L48 -15L32 15L28 27L24 54L26 102L38 141L52 169L85 202L94 202L116 188L146 158L140 149L136 134L132 108L132 76L138 53L150 48L164 44L206 40L356 42L414 32L442 22L466 8L500 -19Z',
+  'ঢ': 'M439 -134L417 -114L393 -104L374 -100L360 -98L292 -98L213 -104L167 -104L135 -100L114 -94L85 -78L72 -68L38 -34L26 -17L14 7L8 28L4 45L6 99L18 138L32 166L66 200L75 200L97 186L128 155L122 146L116 131L112 105L112 73L120 48L140 42L172 40L284 44L312 40L349 30L368 22L404 0L404 48L434 78L440 -112Z',
+  'ণ': 'M529 8L509 28L496 36L473 44L446 50L365 50L279 44L225 44L196 46L161 54L136 64L101 84L84 98L34 149L20 174L8 204L4 226L6 277L16 325L36 367L70 402L79 402L102 388L132 357L120 326L112 288L112 250L116 235L124 213L132 206L153 198L193 190L359 192L392 188L436 176L479 154L499 138L526 112L532 13Z',
+  'ত': 'M486 -4L477 4L459 14L415 24L352 24L226 16L185 18L137 32L103 50L82 68L38 111L26 129L10 168L4 200L4 242L8 262L22 308L38 339L70 370L79 370L102 356L132 325L118 292L112 260L112 221L120 195L128 178L153 168L180 162L351 164L372 160L425 144L458 124L486 99Z',
+  'থ': 'M534 -28L528 -24L503 -16L477 -12L399 -12L247 -22L207 -18L189 -16L151 -6L101 18L89 28L30 88L18 109L8 136L4 158L6 208L16 256L34 295L70 334L79 334L102 318L132 288L124 272L114 235L112 183L116 166L124 148L138 140L174 128L218 124L328 130L392 130L417 126L457 118L481 110L507 96L534 77Z',
+  'দ': 'M443 -8L414 2L396 4L336 4L210 -4L179 -2L152 2L128 8L101 20L84 30L30 84L14 111L6 141L4 184L10 222L24 263L36 284L70 320L79 320L102 304L132 274L122 254L112 206L112 173L114 163L118 155L128 148L151 144L180 142L276 146L331 144L396 128L431 108L446 95Z',
+  'ধ': 'M467 -2L441 8L415 12L348 12L215 2L170 2L139 6L103 18L75 38L38 75L22 97L10 122L4 149L6 203L14 230L32 271L66 304L75 304L97 290L128 260L122 251L116 236L112 210L114 171L118 157L126 152L140 148L175 146L290 154L336 154L396 142L440 122L468 91Z',
+  'ন': 'M534 -34L518 -24L500 -18L467 -12L384 -12L247 -20L189 -16L143 -2L101 20L89 28L30 89L18 110L8 137L4 159L6 209L16 257L34 296L70 334L79 334L102 320L132 289L124 273L114 236L112 184L116 167L124 149L138 140L164 132L195 126L233 126L317 130L382 130L415 126L458 114L479 106L504 92L532 71L536 -32Z',
+  'প': 'M608 14L596 26L574 40L535 50L458 52L307 40L233 40L203 42L157 54L109 76L80 100L40 140L22 167L8 202L4 225L6 275L16 323L34 362L70 400L79 400L102 386L132 355L124 339L114 302L112 256L114 241L122 219L128 207L139 200L181 188L224 184L301 186L392 192L457 192L498 186L528 178L551 168L578 150L604 125L610 20Z',
+  'ফ': 'M529 -10L520 -4L493 4L466 8L384 8L301 2L247 0L198 4L162 12L143 18L102 40L88 51L44 95L30 112L16 138L8 161L4 183L6 234L12 266L18 288L36 324L70 360L79 360L102 344L132 314L120 283L112 246L112 208L116 193L124 170L130 164L154 154L195 146L234 146L317 150L382 150L407 146L446 138L469 130L484 122L508 100L528 75Z',
+  'ব': 'M524 -8L493 4L466 8L384 8L301 2L247 0L198 4L162 12L143 18L102 40L88 51L44 95L30 112L16 138L8 161L4 183L6 234L12 266L18 288L36 324L70 360L79 360L102 344L132 314L120 283L112 246L112 208L116 193L124 170L130 164L154 154L195 146L234 146L317 150L382 150L414 146L460 134L477 126L507 108L524 86Z',
+  'ভ': 'M525 22L506 38L482 50L446 56L380 56L297 48L250 46L200 50L172 56L146 64L120 78L102 90L46 144L32 161L16 191L8 216L4 240L4 282L8 312L24 362L40 395L75 430L84 430L107 416L138 385L130 374L120 346L114 309L114 267L116 250L120 237L132 216L169 200L204 194L273 194L324 198L382 198L404 196L438 188L451 184L465 178L489 162L522 133L526 31Z',
+  'ম': 'M459 50L448 56L415 62L355 62L273 56L219 54L176 56L150 62L127 70L95 86L48 132L24 162L16 179L6 209L4 226L6 271L20 327L34 354L65 386L74 386L97 372L128 341L116 304L112 281L114 234L122 214L126 210L173 200L206 198L340 202L371 198L409 188L432 176L457 160L478 142Z',
+  'য': 'M523 -28L517 -24L492 -16L466 -12L389 -12L271 -20L221 -20L167 -12L135 -2L106 14L89 26L38 77L26 95L10 128L4 158L6 208L16 256L34 295L70 334L79 334L102 318L132 288L124 272L114 235L112 183L116 164L124 147L136 140L170 128L212 124L319 130L381 130L406 126L446 118L470 110L496 96L524 77Z',
+  'ল': 'M595 14L580 26L566 32L531 40L452 42L252 28L206 32L182 36L139 48L114 60L86 80L34 133L26 144L10 179L4 211L6 268L20 319L32 341L68 380L77 380L100 364L130 334L122 318L114 287L112 234L118 212L126 194L151 182L174 176L222 172L284 174L390 180L457 180L510 172L554 154L592 123L596 21Z',
+  'শ': 'M626 18L606 38L592 46L570 54L542 60L452 60L409 58L333 50L240 48L190 56L154 68L128 80L94 104L46 151L28 177L12 215L4 248L6 301L16 349L34 388L70 426L79 426L102 412L132 381L124 365L114 328L112 313L114 270L120 243L132 219L154 208L182 198L232 194L307 196L391 202L466 200L517 190L549 178L573 166L601 144L622 123L628 37Z',
+  'ষ': 'M527 -28L521 -24L496 -16L470 -12L393 -12L271 -20L221 -20L167 -12L135 -2L106 14L89 26L38 77L26 95L10 128L4 158L6 208L16 256L34 295L70 334L79 334L102 318L132 288L124 272L114 235L112 183L116 164L124 147L136 140L170 128L212 124L322 130L385 130L410 126L450 118L474 110L500 96L528 77Z',
+  'স': 'M515 60L494 66L467 70L390 70L227 60L193 62L138 74L108 86L81 104L32 153L12 188L4 218L4 251L14 293L26 327L60 362L69 362L92 346L122 316L116 300L112 275L112 246L116 231L122 220L135 214L165 206L197 204L327 210L390 210L452 200L473 194L493 184L512 170L532 151Z',
+  'হ': 'M209 -100L143 -94L101 -76L75 -58L36 -19L24 -3L14 19L6 42L4 59L4 95L12 128L32 171L66 206L75 206L97 192L128 162L122 153L116 138L112 112L112 80L120 56L144 48L185 44L342 48L379 42L417 30L441 20L450 13L444 -98L418 -92L345 -92Z',
+}
+
+const _paintCache = new Map()
+if (typeof document !== 'undefined' && document.fonts) document.fonts.addEventListener?.('loadingdone', () => _paintCache.clear())
+const PAD = 4
+function paintTyped(el, full, prefix, karW, karDone) {
+  if (!el) return null
+  const cs = getComputedStyle(el)
+  const fs = parseFloat(cs.fontSize)
+  const lh = parseFloat(cs.lineHeight) || fs * 1.35
+  const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+  const ok = cs.getPropertyValue('--ok').trim() || '#16a34a'
+  const sub = cs.getPropertyValue('--sub').trim() || '#6b7280'
+  const key = [font, lh, ok, sub, full, prefix, karDone].join('|')
+  if (_paintCache.has(key)) return _paintCache.get(key)
+  const S = 2
+  const W = textWidth(el, full)
+  if (!(W > 0)) return null
+  const cw = W + PAD * 2
+  const make = () => {
+    const c = document.createElement('canvas')
+    c.width = Math.ceil(cw * S); c.height = Math.ceil(lh * S)
+    const g = c.getContext('2d', { willReadFrequently: true })
+    g.scale(S, S)
+    g.font = font
+    if ('letterSpacing' in g) g.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing
+    return [c, g]
+  }
+  const [out, g] = make()
+  const m = g.measureText(disp(full))
+  const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent
+  const base = (lh - asc - desc) / 2 + asc
+  g.globalAlpha = 0.55; g.fillStyle = sub; g.fillRect(0, 0, cw, lh); g.globalAlpha = 1
+  g.fillStyle = ok; g.strokeStyle = ok
+  if (karDone && karW > 0) g.fillRect(0, 0, PAD + karW, lh)
+  // র-ফলা যুক্ত গুচ্ছ: ব্যঞ্জন সবুজ, তারপর ফলার অংশটা হুবহু তার আকৃতি ধরে ধূসর/সবুজ
+  const ph = /^(.)\u09CD\u09B0/.exec(full)
+  const shape = ph && PHALA_SHAPES[ph[1]]
+  if (shape && prefix) {
+    const x0 = PAD + karW
+    g.fillText(disp(prefix.length >= 3 ? full.slice(0, 3) : ph[1] + '\u09CD\u09B0'), x0, base)
+    g.lineWidth = Math.max(1, fs * 0.05); g.lineJoin = 'round'
+    g.strokeText(disp(ph[1] + '\u09CD\u09B0'), x0, base)
+    if (prefix.length < 3) {
+      const path = new Path2D(shape)
+      g.save(); g.translate(x0, base); g.scale(fs / 1000, -fs / 1000)
+      g.globalCompositeOperation = 'destination-out'; g.fill(path)
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.55; g.fillStyle = sub; g.fill(path)
+      g.restore()
+    }
+  } else if (prefix) {
+    // টাইপ হওয়া অংশের আকৃতি পূর্ণ অক্ষরের কোথায় বসে তা খুঁজে বের করা
+    const ink = str => {
+      const [c, x] = make()
+      x.fillText(disp(str), PAD, base)
+      const d = x.getImageData(0, 0, c.width, c.height).data
+      const a = new Uint8Array(c.width * c.height)
+      for (let k = 0; k < a.length; k++) a[k] = d[k * 4 + 3] > 100 ? 1 : 0
+      return { a, w: c.width, h: c.height }
+    }
+    const F = ink(full), P = ink(prefix)
+    const pts = []
+    for (let y = 0; y < P.h; y++) for (let x = 0; x < P.w; x++) if (P.a[y * P.w + x]) pts.push(x, y)
+    const rx = Math.round(fs * 0.3 * S), ry = Math.round(fs * 0.2 * S), gx = Math.round(karW * S)
+    let best = -1, bx = gx, by = 0
+    for (let dy = -ry; dy <= ry; dy++) for (let dx = gx - rx; dx <= gx + rx; dx++) {
+      let n = 0
+      for (let k = 0; k < pts.length; k += 2) {
+        const x = pts[k] + dx, y = pts[k + 1] + dy
+        if (x >= 0 && y >= 0 && x < F.w && y < F.h) n += F.a[y * F.w + x]
+      }
+      n -= (Math.abs(dx - gx) + Math.abs(dy)) * 0.01
+      if (n > best) { best = n; bx = dx; by = dy }
+    }
+    g.lineWidth = Math.max(1, fs * 0.05); g.lineJoin = 'round'
+    g.fillText(disp(prefix), PAD + bx / S, base + by / S)
+    g.strokeText(disp(prefix), PAD + bx / S, base + by / S)
+  }
+  const res = { url: out.toDataURL(), w: cw, h: lh }
+  _paintCache.set(key, res)
+  return res
+}
+
 // @@CORE_START
 const KM = {
   Digit1: ['১', '!'], Digit2: ['২', '@'], Digit3: ['৩', '#'], Digit4: ['৪', '৳'], Digit5: ['৫', '%'],
@@ -153,6 +272,7 @@ const RAW_LEVELS = [
 // ---- বিজয় কীবোর্ডের নিয়ম: ি ে ৈ (এবং ো-এর ে) ব্যঞ্জনের আগে টাইপ করতে হয়, কিন্তু লেখায় ব্যঞ্জন/যুক্তাক্ষরের পরে বসে ----
 // টাইপ করা কী-গুলো থেকে এখন পর্যন্ত যা লেখা হয়েছে সেটা বানায়। final=false হলে এখনো-অপূর্ণ অবস্থায় target-এর সাথে না মিললে কার লুকানো থাকে।
 const preKarOf = k => (k.c === 'KeyD' && !k.s) ? 'ি' : (k.c === 'KeyC' ? (k.s ? 'ৈ' : 'ে') : null)
+const keyLbl = (code, s) => cleanBanglaChar(KM[code][s])
 const isConsCh = ch => /^[ক-হড়-য়ৎ]/.test(ch)
 function composeKeysEx(keys, final, target) {
   let body = '', P = null, preAt = -1, hasantPending = false, base = -1   // base: বর্তমান ব্যঞ্জনগুচ্ছের প্রথম ব্যঞ্জনের অবস্থান (রেফ সেখানে বসে)
@@ -763,6 +883,23 @@ function TargetText({ target, typed, pendPre, tgtRef, teachSpace }) {
           if (typed.length >= e) {
             return <span key={i} className={`ch ${typed.slice(c.s, e) === c.t ? 'correct' : 'wrong'}`} style={box}>{txt(c.t)}</span>
           }
+          // ব্যঞ্জনের সাথে জুড়ে বসা চিহ্ন (ু ূ ৃ, র-ফলা, য-ফলা): স্বাভাবিক অক্ষর, রং ধাপে ধাপে — আগে ব্যঞ্জন, পরে চিহ্ন
+          const joined = /[\u09C1-\u09C4]|\u09CD[\u09B0\u09AF]/.test(c.t) && !/\u09CD(?![\u09B0\u09AF])/.test(c.t) && !c.t.startsWith('\u09B0\u09CD')
+          if (joined && pl >= 0 && !(i === 0 && /^[\u09BC\u09BE-\u09CD]/.test(c.t))) {
+            const el2 = tgtRef.current
+            const karDone = !!(pendPre && c.t.includes(pendPre)) || /[\u09BF\u09C7\u09C8]/.test(c.t.slice(0, pl))
+            const paint = paintTyped(el2, c.t, c.t.slice(0, pl).replace(BN_PRE, ''), leftKarW(el2, c.t), karDone)
+            return (
+              <span key={i} className="ch cur" style={{ ...box, zIndex: 0, background: 'transparent', borderBottom: 0, borderRadius: 0 }}>
+                <span style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: 'rgba(217,119,6,0.14)', borderBottom: '3px solid var(--accent2)', borderRadius: '4px 4px 0 0' }} />
+                <span style={paint ? {
+                  display: 'inline-block', whiteSpace: 'pre', padding: `0 ${PAD}px`, margin: `0 -${PAD}px`,
+                  backgroundImage: `url(${paint.url})`, backgroundSize: `${paint.w}px ${paint.h}px`, backgroundRepeat: 'no-repeat',
+                  WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent'
+                } : { color: 'var(--sub)', opacity: 0.55, whiteSpace: 'pre' }}>{disp(c.t)}</span>
+              </span>
+            )
+          }
           // যুক্তাক্ষর (হসন্তযুক্ত গুচ্ছ): পুরোটা না টাইপ হওয়া পর্যন্ত কোনো অংশ সবুজ হবে না — শুধু ধূসর + কমলা ইন্ডিকেটর
           // যুক্তাক্ষর: চাপার আগে কোনো রং বা হাইলাইট নয় — শুধু ধূসর লেখা; চাপার সাথে সাথে অংশ-অংশ সবুজ (নিচে chainProgress)
           if (c.t.includes('\u09CD') && pl === 0) return <span key={i} style={{ ...box, color: 'var(--sub)', opacity: 0.6 }}>{txt(c.t)}</span>
@@ -784,8 +921,8 @@ function TargetText({ target, typed, pendPre, tgtRef, teachSpace }) {
           const phalaOnly = /\u09CD[\u09B0\u09AF]/.test(c.t) && !/\u09CD(?![\u09B0\u09AF])/.test(c.t)   // শুধু র-ফলা/য-ফলা
           const cp = !isReph && !phalaOnly && pl > 0 && okTxt ? chainProgress(c.t, pl) : null
           if (!cp && pl > 0 && okTxt && (isReph || phalaOnly || /[\u0981-\u0983\u09C1-\u09C4]/.test(c.t))) {
-            // ু ূ ৃ ও র-ফলা টাইপ চলাকালে জোড়া রূপ (গু শু প্র ক্র) বন্ধ রাখা, যাতে ওপরের সবুজ অক্ষর নিচের ধূসরটার সাথে হুবহু মেলে
-            const off = [/[\u09C1-\u09C4]/.test(c.t) && '"blws" 0, "psts" 0, "liga" 0, "clig" 0', c.t.includes('\u09CD\u09B0') && '"vatu" 0'].filter(Boolean).join(', ')
+            // ু ূ ৃ টাইপ চলাকালে জোড়া রূপ (গু শু) বন্ধ রাখা; র-ফলা বন্ধ করা হয় না (সেটা স্বাভাবিকভাবে ব্যঞ্জনের নিচে/পাশে বসে), যাতে ওপরের সবুজ অক্ষর নিচের ধূসরটার সাথে হুবহু মেলে
+            const off = [/[\u09C1-\u09C4]/.test(c.t) && '"blws" 0, "psts" 0, "liga" 0, "clig" 0'].filter(Boolean).join(', ')
             const plain = off ? { fontFeatureSettings: off } : null
             return (
               <span key={i} className="ch cur" style={{ ...box, ...plain }}>
@@ -806,7 +943,7 @@ function TargetText({ target, typed, pendPre, tgtRef, teachSpace }) {
             return (
               <span key={i} className="ch cur" style={box}>
                 {left && <span className={pendPre ? 'ch correct' : ''} style={{ display: 'inline-block', background: 'transparent', borderBottom: 0 }}>{'\u00A0' + left}</span>}
-                <span style={{ position: 'relative', display: 'inline-block', whiteSpace: 'pre', ...(c.t.includes('\u09CD\u09B0') ? { fontFeatureSettings: '"vatu" 0' } : null) }}>
+                <span style={{ position: 'relative', display: 'inline-block', whiteSpace: 'pre' }}>
                   <span style={{ color: 'var(--sub)', opacity: 0.45 }}>{disp(split(full) + right)}</span>
                   <span className="ch correct" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', whiteSpace: 'pre', background: 'transparent', borderBottom: 0 }}>{disp(split(done))}</span>
                 </span>
@@ -917,10 +1054,10 @@ function KeyboardView({ keyClass, wrapRef, hands, showHands, fg, sfg }) {
         <div className="krow r3">
           <SpecialKey code="ShiftLeft" label="Shift" wide keyClass={keyClass} />
           {KBROWS[3].map(code => {
-            const m = KM[code]; return <div key={code} className={`k ${keyClass(code)}`} id={'k_' + code}>
+            return <div key={code} className={`k ${keyClass(code)}`} id={'k_' + code}>
               <span className="en">{engLabel(code)}</span>
-              <span className="sh">{cleanBanglaChar(m[1])}</span>
-              <span className="nm">{cleanBanglaChar(m[0])}</span>
+              <span className="sh">{keyLbl(code, 1)}</span>
+              <span className="nm">{keyLbl(code, 0)}</span>
             </div>
           })}
           <SpecialKey code="ShiftRight" label="Shift" wide keyClass={keyClass} />
@@ -1152,11 +1289,11 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
     const pa = isFirst ? item.keys[keyPos] : isSecond ? item.keys[keyPos - 1] : null
     const pb = isFirst ? item.keys[keyPos + 1] : isSecond ? item.keys[keyPos] : null
     const seqLbl = k => k.s ? '(Shift+' + engLabel(k.c) + ')' : engLabel(k.c)
-    const cjRun = nk.cj !== undefined ? item.keys.filter(k => k.cj === nk.cj) : null
+    const cjRun = (nk.cj !== undefined && nk.c !== 'KeyZ') ? item.keys.filter(k => k.cj === nk.cj) : null
     const cjSeq = cjRun ? cjRun.map(seqLbl).join(' + ') : ''
     const cjShift = nk.s ? `আগে <b>${HANDNAME[(fGroup && fGroup[0] === 'l') ? 'rp' : 'lp']}</b> দিয়ে <b>Shift</b> চেপে ধরুন, তারপর ` : ''
-    const cjNote = cjRun ? (nk.cstep === 0 ? `🔗 যুক্তবর্ণের ক্রম: <b>${cjSeq}</b>। 👋 প্রথমে ${cjShift}<b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন` : `👋 এবার ${cjShift}<b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন`) : ''
-    const groupNote = isFirst ? `🔗 দুটি কী মিলে এক অক্ষর <b>(${seqLbl(pa)} + ${seqLbl(pb)})</b> — আগে <b>${seqLbl(pa)}</b>, তারপর <b>${seqLbl(pb)}</b>। এখন ` : isSecond ? '🔗 দ্বিতীয় ধাপ — এবার ' : ''
+    const cjNote = cjRun ? `🔗 যুক্তবর্ণের ক্রম: <b>${cjSeq}</b>। 👋 ${nk.cstep === 0 ? 'প্রথমে' : 'এবার'} ${cjShift}<b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন` : ''
+    const groupNote = (isFirst || isSecond) ? `🔗 দুটি কী মিলে এক অক্ষর <b>(${seqLbl(pa)} + ${seqLbl(pb)})</b> — আগে <b>${seqLbl(pa)}</b>, তারপর <b>${seqLbl(pb)}</b>। ${isFirst ? 'এখন' : 'এবার'} ` : ''
     return {
       active, instruction: cjRun ? cjNote : groupNote + (nk.s ? `👋 আগে <b>${HANDNAME[(fGroup && fGroup[0] === 'l') ? 'rp' : 'lp']}</b> দিয়ে <b>Shift</b> চেপে ধরুন, তারপর <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন` : `👋 <b>${hand}</b> দিয়ে <b>${enLbl}</b> চাপুন${preNote}`),
       key: nk.s ? `Shift+${enLbl}` : enLbl, bn: bnOut, hand, pointer: true, code: nk.c, fg: fGroup, sfg: nk.s ? ((fGroup && fGroup[0] === 'l') ? 'rp' : 'lp') : null
