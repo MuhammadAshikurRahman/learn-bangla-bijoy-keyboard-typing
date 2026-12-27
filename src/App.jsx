@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 
 // শুধু দেখানোর জন্য: য+় ড+় ঢ+় কে precomposed (য় ড় ঢ়) করা, যাতে নিচের ফোঁটা হারিয়ে না যায়
@@ -46,35 +46,6 @@ const BN_PRE = /[\u09BF\u09C7\u09C8\u09CB\u09CC]/g          // বর্ণে�
 const BN_CONS = /[\u0995-\u09B9\u09DC-\u09DF\u09F0\u09F1]/
 // ক্লাস্টারের বাঁ দিকের কার-অংশের (ি ে ৈ / ো ৌ-এর ে) চওড়া: কারসহ ও কার ছাড়া ক্লাস্টারের চওড়ার পার্থক্য
 const leftKarW = (el, t) => Math.max(0, textWidth(el, t) - textWidth(el, t.replace(BN_PRE, '')))
-// টাইপ হওয়া অংশের (prefix) মাপ ও অবস্থান: বাঁ-কার (ি ে ৈ ো ৌ) এখনো টাইপ না হলে ব্যঞ্জন অংশ L পরিমাণ ডানে সরে থাকে
-const prefixLayout = (el, t, pl) => {
-  const W = textWidth(el, t)
-  const preIdx = [...t.matchAll(BN_PRE)].map(m => m.index)
-  const vPending = preIdx.length > 0 && !preIdx.every(k => k < pl)
-  // ো/ৌ দুই টুকরো (বাঁ ে + ডান া/ৗ): বাঁ টুকরোর চওড়া মাপতে ে দিয়ে প্রক্সি করা
-  const proxy = t.replace(/[\u09CB\u09CC]/g, '\u09C7')
-  const L = vPending ? Math.max(0, textWidth(el, proxy) - textWidth(el, proxy.replace(BN_PRE, ''))) : 0
-  const P = t.slice(0, pl)
-  const x1 = pl > 0 ? Math.min(W, L + textWidth(el, P)) : 0
-  return { W, L, P, x0: L, x1 }
-}
-// যুক্তাক্ষরের ভেতরে (সব ব্যঞ্জন টাইপ হওয়ার আগে) টাইপ হওয়া অংশ ও বাকি অংশ আলাদা করা
-const chainProgress = (t, pl) => {
-  if (!t.includes('\u09CD')) return null
-  const rest = t.replace(BN_PRE, '')
-  let last = -1
-  for (let k = 0; k < rest.length; k++) if (BN_CONS.test(rest[k])) last = k
-  let chainEnd = last + 1
-  if (rest[chainEnd] === '\u09BC') chainEnd++
-  if (rest[chainEnd] === '\u09CD') chainEnd++   // শেষের হসন্তও (ক্) আলাদা ধাপ
-  const typedRest = t.slice(0, pl).replace(BN_PRE, '')
-  if (typedRest.length === 0 || typedRest.length >= chainEnd) return null
-  // হসন্ত শুধু তখনই সবুজ হবে যখন সেটি নিজে চাপা হয়েছে (G); আগে শুধু ব্যঞ্জন সবুজ, হসন্ত ধূসর থাকবে
-  const hasTyped = typedRest.endsWith('\u09CD')
-  return { hasTyped, done: typedRest.replace(/\u09CD$/, ''), remain: rest.slice(typedRest.length).replace(hasTyped ? /^\u09CD/ : /^$/, '') }
-}
-
-
 // ---- ধাপে ধাপে রং (পু গু রু পৃ প্র ম্র ক্য ...) ----
 // লেখাটা সবসময় ফন্টের স্বাভাবিক রূপেই থাকে; এখানে শুধু রঙের একটা ছবি বানানো হয়, যা অক্ষরের ভেতরে বসে।
 // টাইপ হওয়া অংশ (যেমন প) পূর্ণ অক্ষরের (প্র) ভেতরে যেখানে সবচেয়ে ভালো মেলে, শুধু সেই জায়গাটুকু সবুজ হয়।
@@ -115,7 +86,7 @@ const PHALA_SHAPES = {
 
 const _paintCache = new Map()
 if (typeof document !== 'undefined' && document.fonts) document.fonts.addEventListener?.('loadingdone', () => _paintCache.clear())
-const PAD = 4
+const PAD = 4, PADY = 8   // PADY: ওপর-নিচের কার/চিহ্ন যেন রং থেকে বাদ না পড়ে
 function paintTyped(el, full, prefix, karW, karDone) {
   if (!el) return null
   const cs = getComputedStyle(el)
@@ -129,10 +100,10 @@ function paintTyped(el, full, prefix, karW, karDone) {
   const S = 2
   const W = textWidth(el, full)
   if (!(W > 0)) return null
-  const cw = W + PAD * 2
+  const cw = W + PAD * 2, ch = lh + PADY * 2
   const make = () => {
     const c = document.createElement('canvas')
-    c.width = Math.ceil(cw * S); c.height = Math.ceil(lh * S)
+    c.width = Math.ceil(cw * S); c.height = Math.ceil(ch * S)
     const g = c.getContext('2d', { willReadFrequently: true })
     g.scale(S, S)
     g.font = font
@@ -142,14 +113,35 @@ function paintTyped(el, full, prefix, karW, karDone) {
   const [out, g] = make()
   const m = g.measureText(disp(full))
   const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent
-  const base = (lh - asc - desc) / 2 + asc
-  g.globalAlpha = 0.55; g.fillStyle = sub; g.fillRect(0, 0, cw, lh); g.globalAlpha = 1
+  const base = PADY + (lh - asc - desc) / 2 + asc
+  g.globalAlpha = 0.55; g.fillStyle = sub; g.fillRect(0, 0, cw, ch); g.globalAlpha = 1
   g.fillStyle = ok; g.strokeStyle = ok
-  if (karDone && karW > 0) g.fillRect(0, 0, PAD + karW, lh)
+  // আগে-বসা কার (ি ে ৈ): পুরোটা সবুজ করে, বাকি অক্ষরের অংশ আবার ধূসর — ি-এর মাথার বাঁকটাও ঠিকমতো রং পায়
+  if (karDone && karW > 0) {
+    g.fillRect(0, 0, cw, ch)
+    const rest = disp(full.replace(BN_PRE, ''))
+    g.save()
+    g.globalCompositeOperation = 'destination-out'
+    g.fillStyle = '#000'; g.strokeStyle = '#000'; g.lineWidth = Math.max(1, fs * 0.06); g.lineJoin = 'round'
+    g.fillRect(PAD + karW, 0, cw, ch)
+    g.fillText(rest, PAD + karW, base); g.strokeText(rest, PAD + karW, base)
+    g.globalCompositeOperation = 'destination-over'
+    g.globalAlpha = 0.55; g.fillStyle = sub; g.fillRect(0, 0, cw, ch)
+    g.restore()
+  }
   // র-ফলা যুক্ত গুচ্ছ: ব্যঞ্জন সবুজ, তারপর ফলার অংশটা হুবহু তার আকৃতি ধরে ধূসর/সবুজ
   const ph = /^(.)\u09CD\u09B0/.exec(full)
   const shape = ph && PHALA_SHAPES[ph[1]]
-  if (shape && prefix) {
+  const bare = full.replace(/^\u09B0\u09CD/, '')                       // রেফ বাদ দিয়ে
+  const conjunct = /\u09CD(?![\u09B0\u09AF])[\u0995-\u09B9\u09DC-\u09DF]/.test(bare)
+  const consN = x => (x.match(/[\u0995-\u09B9\u09CE\u09DC-\u09DF\u09F0\u09F1]/g) || []).length
+  if (conjunct && prefix) {
+    const consW = textWidth(el, full.replace(BN_PRE, '').replace(/[\u09BE-\u09CC\u09D7\u0981-\u0983]/g, ''))
+    // ক্রম: ব্যঞ্জন → হসন্ত → ব্যঞ্জন; প্রতিটি কী তার নিজের জায়গাটুকু রং করে (হসন্তের ভাগ একটু সরু)
+    const units = x => consN(x) + 0.6 * (x.match(/\u09CD/g) || []).length
+    g.fillRect(PAD + karW, 0, consW * Math.min(1, units(prefix.replace(/^\u09B0\u09CD/, '')) / units(bare)), ch)
+  } else if (shape && prefix.replace(/\u09CD$/, '')) {
+    prefix = prefix.replace(/\u09CD$/, '')
     const x0 = PAD + karW
     g.fillText(disp(prefix.length >= 3 ? full.slice(0, 3) : ph[1] + '\u09CD\u09B0'), x0, base)
     g.lineWidth = Math.max(1, fs * 0.05); g.lineJoin = 'round'
@@ -189,7 +181,7 @@ function paintTyped(el, full, prefix, karW, karDone) {
     g.fillText(disp(prefix), PAD + bx / S, base + by / S)
     g.strokeText(disp(prefix), PAD + bx / S, base + by / S)
   }
-  const res = { url: out.toDataURL(), w: cw, h: lh }
+  const res = { url: out.toDataURL(), w: cw, h: ch }
   _paintCache.set(key, res)
   return res
 }
@@ -855,14 +847,83 @@ function HandsOverlay({ data, fg, sfg }) {
   )
 }
 
+// একই শব্দের সব অক্ষরকে এক বাক্সে রাখা (শব্দ ভেঙে পরের লাইনে যাবে না), আর এখনকার অক্ষরে data-cur চিহ্ন দেওয়া
+function groupWords(typed, parts, render) {
+  const out = []; let word = []
+  const flush = () => { if (word.length) out.push(<span key={'w' + out.length} style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{word}</span>); word = [] }
+  parts.forEach((c, i) => {
+    let el = render(c, i)
+    if (typed.length >= c.s && typed.length < c.s + c.t.length) el = React.cloneElement(el, { 'data-cur': true })
+    if (/^[\s\u00A0]+$/.test(c.t)) { flush(); out.push(el) } else word.push(el)
+  })
+  flush()
+  return out
+}
+
+// ---- টার্গেট বক্স: উচ্চতা স্থির; ১ লাইনে ধরলে বড় ফন্ট, না ধরলে ছোট ফন্টে ২ লাইন, তাতেও না ধরলে ১ লাইনে পাশে স্ক্রল ----
+function TargetBox({ className, textKey, curPos, children }) {
+  const ref = useRef(null), lastKey = useRef('')
+  const [fit, setFit] = useState({ mode: 'one', size: '', n: 0 })
+
+  const measure = () => {
+    const box = ref.current, content = box && box.lastElementChild
+    if (!content) return
+    const set = (mode, size) => { box.dataset.fit = mode; box.style.fontSize = size }
+    const room = () => { const cs = getComputedStyle(box); return [box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)] }
+    let mode = 'one', size = ''
+    set('long', '')                                   // এক লাইনে আসল চওড়া কত
+    if (content.offsetWidth > room()[0] * 0.96) {
+      set('two', '')
+      const base = parseFloat(getComputedStyle(box).fontSize)
+      mode = 'long'
+      for (let px = Math.round(base * 0.9); px >= Math.max(16, Math.round(base * 0.66)); px--) {
+        set('two', px + 'px')
+        content.style.maxWidth = '94%'                  // টাইপ চলাকালে চওড়া সামান্য বদলালেও ৩য় লাইন হবে না
+        const lines = Math.round(content.offsetHeight / parseFloat(getComputedStyle(content).lineHeight))
+        const ok = lines <= 2 && content.scrollWidth <= content.clientWidth + 1 && content.offsetHeight <= room()[1] + 1
+        content.style.maxWidth = '100%'
+        if (ok) { mode = 'two'; size = px + 'px'; break }
+      }
+    }
+    set(mode, size)
+    setFit(f => ({ mode, size, n: f.n + 1 }))           // নতুন ফন্ট-সাইজে রং আবার আঁকা হবে
+  }
+
+  useLayoutEffect(measure, [textKey])
+  useEffect(() => {
+    const box = ref.current
+    let width = box.clientWidth
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (box.clientWidth !== width) { width = box.clientWidth; measure() } }) : null
+    if (ro) ro.observe(box)
+    document.fonts?.addEventListener?.('loadingdone', measure)
+    // লম্বা লেখায় মাউস-হুইল ঘোরালে পাশে স্ক্রল
+    const onWheel = e => { if (box.scrollWidth > box.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { box.scrollLeft += e.deltaY; e.preventDefault() } }
+    box.addEventListener('wheel', onWheel, { passive: false })
+    return () => { if (ro) ro.disconnect(); document.fonts?.removeEventListener?.('loadingdone', measure); box.removeEventListener('wheel', onWheel) }
+  }, [])
+
+  // চলমান অক্ষর মাঝখানে রাখা (শুধু টাইপ করলে; ইউজার নিজে স্ক্রল করে দেখতে পারবেন)
+  useLayoutEffect(() => {
+    const box = ref.current, fresh = lastKey.current !== textKey
+    lastKey.current = textKey
+    if (fresh || fit.mode !== 'long') box.scrollLeft = 0
+    const cur = fit.mode === 'long' && box.querySelector('[data-cur]')
+    if (!cur) return
+    const c = cur.getBoundingClientRect(), r = box.getBoundingClientRect()
+    box.scrollBy({ left: (c.left + c.width / 2) - (r.left + r.width / 2), behavior: fresh ? 'auto' : 'smooth' })
+  }, [textKey, curPos, fit.mode])
+
+  return <div ref={ref} className={className} data-fit={fit.mode} style={{ fontSize: fit.size || undefined }}>{children()}</div>
+}
+
 function TargetText({ target, typed, pendPre, tgtRef, teachSpace }) {
   return (
     <div ref={tgtRef} style={{ whiteSpace: 'pre-wrap', textAlign: 'center', maxWidth: '100%' }}>
-        {splitClusters(target).flatMap(c => {
+        {groupWords(typed, splitClusters(target).flatMap(c => {
           // অক্ষরের সাথে লেগে থাকা ফাঁক (স্পেস) আলাদা করা — যাতে অক্ষরের হাইলাইট/আন্ডারলাইন স্পেসে না যায়
           const m = c.t.match(/^(.*?)([\s\u00A0]+)$/)
           return (m && m[1]) ? [{ ...c, t: m[1] }, { t: m[2], s: c.s + m[1].length }] : [c]
-        }).map((c, i) => {
+        }), (c, i) => {
           const e = c.s + c.t.length
           const pl = typed.length - c.s
           const txt = (str) => (i === 0 ? cleanBanglaChar(str) : disp(str.replace(/\u25CC/g, '')))
@@ -871,7 +932,7 @@ function TargetText({ target, typed, pendPre, tgtRef, teachSpace }) {
           if (/^[\s\u00A0]+$/.test(c.t)) {
             // পরের অক্ষর স্পেস হলে সেখানে কমলা ইন্ডিকেটর দেখাবে (কিন্তু স্পেস কখনো আন্ডারলাইন/হাইলাইট হবে না)
             if (teachSpace && typed.length === c.s) return <span key={i} className="ch cur" style={{ whiteSpace: 'pre', display: 'inline-block' }}>{c.t}</span>
-            return <span key={i} style={{ whiteSpace: 'pre' }}>{c.t}</span>
+            return <span key={i} style={{ whiteSpace: 'pre-wrap' }}>{c.t}</span>
           }
           if (LONE_RE.test(c.t)) {
             // একা কার/চিহ্ন (ক্লাস্টার শুরু হয় চিহ্ন দিয়ে): পুরোটা টাইপ হলে সবুজ, আংশিক হলে সবুজ/লাল
@@ -883,113 +944,44 @@ function TargetText({ target, typed, pendPre, tgtRef, teachSpace }) {
           if (typed.length >= e) {
             return <span key={i} className={`ch ${typed.slice(c.s, e) === c.t ? 'correct' : 'wrong'}`} style={box}>{txt(c.t)}</span>
           }
-          // ব্যঞ্জনের সাথে জুড়ে বসা চিহ্ন (ু ূ ৃ, র-ফলা, য-ফলা): স্বাভাবিক অক্ষর, রং ধাপে ধাপে — আগে ব্যঞ্জন, পরে চিহ্ন
-          const joined = /[\u09C1-\u09C4]|\u09CD[\u09B0\u09AF]/.test(c.t) && !/\u09CD(?![\u09B0\u09AF])/.test(c.t) && !c.t.startsWith('\u09B0\u09CD')
-          if (joined && pl >= 0 && !(i === 0 && /^[\u09BC\u09BE-\u09CD]/.test(c.t))) {
-            const el2 = tgtRef.current
-            const karDone = !!(pendPre && c.t.includes(pendPre)) || /[\u09BF\u09C7\u09C8]/.test(c.t.slice(0, pl))
-            const paint = paintTyped(el2, c.t, c.t.slice(0, pl).replace(BN_PRE, ''), leftKarW(el2, c.t), karDone)
-            return (
-              <span key={i} className="ch cur" style={{ ...box, zIndex: 0, background: 'transparent', borderBottom: 0, borderRadius: 0 }}>
-                <span style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: 'rgba(217,119,6,0.14)', borderBottom: '3px solid var(--accent2)', borderRadius: '4px 4px 0 0' }} />
-                <span style={paint ? {
-                  display: 'inline-block', whiteSpace: 'pre', padding: `0 ${PAD}px`, margin: `0 -${PAD}px`,
-                  backgroundImage: `url(${paint.url})`, backgroundSize: `${paint.w}px ${paint.h}px`, backgroundRepeat: 'no-repeat',
-                  WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent'
-                } : { color: 'var(--sub)', opacity: 0.55, whiteSpace: 'pre' }}>{disp(c.t)}</span>
-              </span>
-            )
-          }
-          // যুক্তাক্ষর (হসন্তযুক্ত গুচ্ছ): পুরোটা না টাইপ হওয়া পর্যন্ত কোনো অংশ সবুজ হবে না — শুধু ধূসর + কমলা ইন্ডিকেটর
-          // যুক্তাক্ষর: চাপার আগে কোনো রং বা হাইলাইট নয় — শুধু ধূসর লেখা; চাপার সাথে সাথে অংশ-অংশ সবুজ (নিচে chainProgress)
-          if (c.t.includes('\u09CD') && pl === 0) return <span key={i} style={{ ...box, color: 'var(--sub)', opacity: 0.6 }}>{txt(c.t)}</span>
-          // ---- বর্তমান অক্ষরগুচ্ছ: টাইপ হওয়া অংশ সবুজ ওভারলে, বাকি অংশ ধূসর + কমলা ইন্ডিকেটর ----
+          if (pl < 0) return <span key={i} className="ch" style={box}>{txt(c.t)}</span>
+          // চলমান অক্ষরগুচ্ছ: ফন্টের স্বাভাবিক রূপেই থাকে (ভাঙা বা আলাদা বাক্স নয়), তাই কিছু নড়ে না বা ফাঁকা হয় না
           const el = tgtRef.current
-          const okTxt = !(i === 0 && /^[\u0981-\u0983\u09BC\u09BE-\u09CD\u09D7\u09E2\u09E3]/.test(c.t))
-          const isClip = c.t.includes('\u09CD') || /[\u09BF\u09C7\u09C8\u09CB\u09CC]/.test(c.t)
-          // কার আগে চাপা হয়েছে (এখনো লেখায় বসেনি): তার বাঁ-অংশটুকু আগেই সবুজ
-          const kp = (pendPre && okTxt && c.t.includes(pendPre)) ? pendPre : ''
-          const kW = kp ? textWidth(el, c.t) : 0
-          const kL = kp ? leftKarW(el, c.t) : 0
-          const karOv = (kp && kL > 0.5) ? (
-            <span className="ch correct" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', whiteSpace: 'pre', background: 'transparent', borderBottom: 0, clipPath: `inset(0px ${Math.max(0, kW - kL)}px 0px 0px)` }}>{disp(c.t)}</span>
-          ) : null
-          // যুক্তাক্ষরের মাঝপথ: লিগেচার না কেটে টাইপ হওয়া অংশ হসন্তসহ সবুজ, বাকিটা ধূসর (ZWNJ: ত্‍ → ৎ হওয়া ঠেকাতে ZWJ নয়)
-          // রেফ, ু ূ ৃ, ঁ ং ঃ: কিছু না কেটে শুধু টাইপ-হওয়া লেখাটুকুই ধূসর পূর্ণ অক্ষরের ওপরে সবুজে আঁকা হয়,
-          // তাই যেটা এখনো চাপা হয়নি তাতে কোনো রং লাগে না
-          const isReph = c.t.startsWith('র\u09CD')
-          const phalaOnly = /\u09CD[\u09B0\u09AF]/.test(c.t) && !/\u09CD(?![\u09B0\u09AF])/.test(c.t)   // শুধু র-ফলা/য-ফলা
-          const cp = !isReph && !phalaOnly && pl > 0 && okTxt ? chainProgress(c.t, pl) : null
-          if (!cp && pl > 0 && okTxt && (isReph || phalaOnly || /[\u0981-\u0983\u09C1-\u09C4]/.test(c.t))) {
-            // ু ূ ৃ টাইপ চলাকালে জোড়া রূপ (গু শু) বন্ধ রাখা; র-ফলা বন্ধ করা হয় না (সেটা স্বাভাবিকভাবে ব্যঞ্জনের নিচে/পাশে বসে), যাতে ওপরের সবুজ অক্ষর নিচের ধূসরটার সাথে হুবহু মেলে
-            const off = [/[\u09C1-\u09C4]/.test(c.t) && '"blws" 0, "psts" 0, "liga" 0, "clig" 0'].filter(Boolean).join(', ')
-            const plain = off ? { fontFeatureSettings: off } : null
-            return (
-              <span key={i} className="ch cur" style={{ ...box, ...plain }}>
-                <span style={{ color: 'var(--sub)', opacity: 0.45, display: 'inline-block', whiteSpace: 'pre', ...plain }}>{disp(c.t)}</span>
-                <span className="ch correct" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', whiteSpace: 'pre', background: 'transparent', borderBottom: 0, ...plain }}>{disp(typed.slice(c.s, e))}</span>
-              </span>
-            )
-          }
-          if (cp) {
-            // যুক্তাক্ষরের মাঝপথ: G দিয়ে জোড়া লাগে এমন হসন্ত ভেঙে (স্‌ত) দেখানো, যাতে ধাপে ধাপে রং হয়:
-            // ব্যঞ্জন → হসন্ত → পরের ব্যঞ্জন। র-ফলা/য-ফলা এক কী-তে হয়, তাই সেগুলো ভাঙা হয় না।
+          const karPending = !!pendPre && (c.t.includes(pendPre) || (pendPre === '\u09C7' && /[\u09CB\u09CC]/.test(c.t)))
+          const karDone = karPending || /[\u09BF\u09C7\u09C8]/.test(c.t.slice(0, pl))
+          // যুক্তবর্ণ: কিছু চাপার আগে কোনো রং বা হাইলাইট নয় (র-ফলা/য-ফলা গুচ্ছ বাদে)
+          const phala = /\u09CD[\u09B0\u09AF]/.test(c.t) && !/\u09CD(?![\u09B0\u09AF])/.test(c.t)
+          if (c.t.includes('\u09CD') && !phala && pl === 0 && !karPending) return <span key={i} style={{ ...box, color: 'var(--sub)', opacity: 0.6 }}>{txt(c.t)}</span>
+          const proxy = c.t.replace(/[\u09CB\u09CC]/g, '\u09C7')          // ো/ৌ-এর বাঁ টুকরো = ে
+          // যুক্তবর্ণ (G দিয়ে জোড়া): টাইপ চলাকালে খুলে দেখানো (ে ক ্ ষ), যাতে প্রতিটি কী নিজের অংশটুকু রং করে; শেষ হলে আবার জোড়া লাগে
+          if (/\u09CD(?![\u09B0\u09AF])[\u0995-\u09B9\u09DC-\u09DF]/.test(c.t) && !c.t.startsWith('\u09B0\u09CD')) {
             const split = x => x.replace(/\u09CD(?![\u09B0\u09AF])/g, '\u09CD\u200C')
-            const full = c.t.replace(BN_PRE, '')
-            const done = c.t.slice(0, pl).replace(BN_PRE, '')
             const pre = c.t.match(/[\u09BF\u09C7\u09C8\u09CB\u09CC]/)?.[0]
-            const left = pre === '\u09CB' || pre === '\u09CC' ? '\u09C7' : pre          // বাঁ পাশের কার
-            const right = pre === '\u09CB' ? '\u09BE' : pre === '\u09CC' ? '\u09D7' : ''  // ো/ৌ-এর ডান অংশ
+            const left = pre === '\u09CB' || pre === '\u09CC' ? '\u09C7' : pre                        // বাঁ পাশের কার
+            const right = pre === '\u09CB' ? '\u09BE' : pre === '\u09CC' ? '\u09D7' : ''               // ো/ৌ-এর ডান অংশ
+            const typedPart = typed.slice(c.s).replace(BN_PRE, '')
+            const green = { color: 'var(--ok)' }, grey = { color: 'var(--sub)', opacity: 0.55 }
             return (
-              <span key={i} className="ch cur" style={box}>
-                {left && <span className={pendPre ? 'ch correct' : ''} style={{ display: 'inline-block', background: 'transparent', borderBottom: 0 }}>{'\u00A0' + left}</span>}
+              <span key={i} className="ch cur" style={{ ...box, borderBottom: 0, boxShadow: '0 3px 0 var(--accent2)', opacity: 1 }}>
+                {/* একা কার আঁকতে যে অদৃশ্য ফাঁকা (NBSP) লাগে, তার জায়গাটুকু ঋণাত্মক মার্জিনে ফেরত — বাড়তি ফাঁক থাকে না */}
+                {left && <span style={{ display: 'inline-block', whiteSpace: 'pre', marginRight: -textWidth(el, '\u00A0'), ...(karDone ? green : grey) }}>{'\u00A0' + left}</span>}
                 <span style={{ position: 'relative', display: 'inline-block', whiteSpace: 'pre' }}>
-                  <span style={{ color: 'var(--sub)', opacity: 0.45 }}>{disp(split(full) + right)}</span>
-                  <span className="ch correct" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', whiteSpace: 'pre', background: 'transparent', borderBottom: 0 }}>{disp(split(done))}</span>
+                  <span style={grey}>{disp(split(c.t.replace(BN_PRE, '')) + right)}</span>
+                  <span style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', whiteSpace: 'pre', ...green }}>{disp(split(typedPart))}</span>
                 </span>
               </span>
             )
           }
-          const seg = pl >= 0 && okTxt ? prefixLayout(el, c.t, pl) : null
-          if (!seg || !(seg.W > 0)) {
-            // মাপ পাওয়া না গেলে আগের সাধারণ হাইলাইট
-            return <span key={i} className={`ch ${pl >= 0 ? 'cur' : ''}`} style={box}>{txt(c.t)}</span>
-          }
-          const { W, L, P, x0, x1 } = seg
-          const state = typed.slice(c.s) === c.t.slice(0, pl) ? 'correct' : 'wrong'
-          const TR = 'clip-path .12s ease-out, opacity .12s ease-out'
-          // বেস (এখনো টাইপ না হওয়া) টেক্সট ধূসর; যুক্তাক্ষর চলাকালীন আরও ঝাপসা, যাতে সবুজ অংশ ফুটে ওঠে
-          const dim = isClip && pl > 0 ? 0.35 : 0.6
-          // কার/চিহ্ন (া ি ী ু ূ ৃ ে ৈ ো ৌ ঁ ং ঃ) থাকলে সবক্ষেত্রে ী-এর মতোই বেস কাটা হয় না, শুধু সবুজ ওভারলে বসে
-          const marksOverlap = /[\u0981-\u0983\u09BE-\u09CC\u09D7]/.test(c.t)
-          const ligOv = pl > 0 && c.t.includes('\u09CD') && !marksOverlap   // ্ আছে এমন গুচ্ছ: সবুজ ও ধূসর একই গ্লিফ থেকে
-          const hideBase = pl > 0 && !marksOverlap && !ligOv && x1 > x0   // যুক্তাক্ষরে ধূসর পুরোটাই থাকে, সবুজ শুধু ওপরে ঢাকে
-          const baseClip = hideBase ? `inset(0px 0px 0px ${x1}px)` : 'none'
-          const leftClip = hideBase && x0 > 0.5 ? `inset(0px ${Math.max(0, W - x0)}px 0px 0px)` : null
-          // বাকি (এখনো টাইপ করার) অংশগুলোর ইন্ডিকেটর
-          const remain = karOv ? (W - Math.max(x1, L) > 0.5 ? [[Math.max(x1, L), W]] : [])
-            : (x1 <= x0 + 0.5 ? [[0, W]] : [x0 > 0.5 ? [0, x0] : null, W - x1 > 0.5 ? [x1, W] : null].filter(Boolean))
-          const absFill = { position: 'absolute', top: 0, left: 0, pointerEvents: 'none', whiteSpace: 'pre' }
-          const baseStyle = { color: 'var(--sub)', opacity: dim, transition: TR }
+          const done = typed.slice(c.s).replace(BN_PRE, '')   // শেষের হসন্তও থাকে: G চাপাও আলাদা ধাপ
+          const paint = paintTyped(el, c.t, done, leftKarW(el, proxy), karDone)
           return (
-            <span key={i} className="ch cur"
-              style={{ ...box, zIndex: 0, background: 'transparent', borderBottom: 0, borderRadius: 0 }}>
-              {remain.map(([l, r], k) => (
-                <span key={k} style={{
-                  position: 'absolute', top: 0, bottom: 0, left: l, width: r - l, zIndex: -1, pointerEvents: 'none',
-                  background: 'rgba(217,119,6,0.14)', borderBottom: '3px solid var(--accent2)',
-                  borderRadius: '4px 4px 0 0', transition: 'left .12s ease-out, width .12s ease-out'
-                }} />
-              ))}
-              <span style={{ ...baseStyle, display: 'inline-block', whiteSpace: 'pre', clipPath: baseClip }}>{disp(c.t)}</span>
-              {leftClip && <span style={{ ...absFill, ...baseStyle, clipPath: leftClip }}>{disp(c.t)}</span>}
-              {karOv}
-              {pl > 0 && (ligOv ? (
-                // যুক্তাক্ষর/র-ফলার ভেতরে: সবুজ অংশ ধূসর অক্ষরের হুবহু একই গ্লিফ থেকে কেটে নেওয়া হয়, আলাদা প্রিফিক্স আঁকা হয় না
-                <span className={`ch ${state}`} style={{ ...absFill, clipPath: `inset(0px ${Math.max(0, W - Math.min(x1, W - textWidth(el, c.t.slice(pl))))}px 0px 0px)` }}>{disp(c.t)}</span>
-              ) : (
-                <span className={`ch ${state}`} style={{ ...absFill, left: L }}>{disp(P)}</span>
-              ))}
+            <span key={i} className="ch cur" style={{ ...box, zIndex: 0, background: 'transparent', borderBottom: 0, borderRadius: 0 }}>
+              <span style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', background: 'rgba(217,119,6,0.14)', borderBottom: '3px solid var(--accent2)', borderRadius: '4px 4px 0 0' }} />
+              <span style={paint ? {
+                display: 'inline-block', whiteSpace: 'pre', padding: `${PADY}px ${PAD}px`, margin: `-${PADY}px -${PAD}px`,
+                backgroundImage: `url(${paint.url})`, backgroundSize: `${paint.w}px ${paint.h}px`, backgroundRepeat: 'no-repeat',
+                WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent'
+              } : { color: 'var(--sub)', opacity: 0.55, whiteSpace: 'pre' }}>{disp(c.t)}</span>
             </span>
           )
         })}
@@ -1440,12 +1432,14 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
       <button className="ghost" title="এই লাইনটি আবার শুরু" onClick={() => startItem(idx)}>↻</button>
     </div>
 
-    <div className={`target ${feedback && !feedback.ok ? 'shake' : ''} ${completed ? 'good' : ''}`}>
-      {recallShow && <div className="recall-bar" key={idx} style={{ '--ms': showMs + 'ms' }}><i /></div>}
-      {recallHide
-        ? <RecallMask target={target} typed={typed} />
-        : <TargetText target={target} typed={recallShow ? '' : typed} pendPre={pendPre} tgtRef={tgtRef} teachSpace={!!(stage.teachSpace || item.reqSpace)} />}
-    </div>
+    <TargetBox className={`target ${feedback && !feedback.ok ? 'shake' : ''} ${completed ? 'good' : ''}`} textKey={`${idx}|${target}|${recallHide}`} curPos={typed.length}>
+      {() => <>
+        {recallShow && <div className="recall-bar" key={idx} style={{ '--ms': showMs + 'ms' }}><i /></div>}
+        {recallHide
+          ? <RecallMask target={target} typed={typed} />
+          : <TargetText target={target} typed={recallShow ? '' : typed} pendPre={pendPre} tgtRef={tgtRef} teachSpace={!!(stage.teachSpace || item.reqSpace)} />}
+      </>}
+    </TargetBox>
 
     <KeyboardView keyClass={keyClass} wrapRef={kbwrapRef} hands={hands} showHands={!noHint && !result} fg={highlight.fg} sfg={highlight.sfg} />
 

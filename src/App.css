@@ -633,3 +633,15 @@ button.ghost {
   font-size: 2.2rem;   /* বড় করতে 2.6rem, ছোট করতে 1.8rem */
   line-height: 1.2;
 }
+
+/* ---- টার্গেট বক্স: সবসময় একই আয়তন; লম্বা লেখা ২ লাইন, তার বেশি হলে পাশে স্ক্রল ---- */
+.wrap.play { --th: clamp(84px, 13dvh, 104px); }
+.wrap.play .target { flex: 0 0 var(--th); height: var(--th); min-height: var(--th); max-height: var(--th); min-width: 0; }
+.wrap.play .target[data-fit="two"] { padding: 2px 10px; line-height: 1.4; letter-spacing: 0; }
+.wrap.play .target[data-fit="long"] { justify-content: flex-start; padding-top: 4px; padding-bottom: 4px; }
+.wrap.play .target[data-fit="long"] > div:last-child { flex: 0 0 auto; margin: 0 auto; white-space: pre !important; max-width: none !important; }
+.wrap.play .kbwrap { height: clamp(200px, min(calc(100dvh - 224px - var(--th)), 34vw), 360px); }
+@media (max-width: 760px) {
+  .wrap.play { --th: 80px; }
+  .wrap.play .kbwrap { height: clamp(200px, 40vh, 330px); }
+}
