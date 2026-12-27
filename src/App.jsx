@@ -1,5 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
+import { useAccount } from './account/useAccount.js'
+import { DEFAULT_SAVE } from './account/progress.js'
+import { HomePage, LoginPage, ProfilePage, TopNav } from './pages/Site.jsx'
 
 // শুধু দেখানোর জন্য: য+় ড+় ঢ+় কে precomposed (য় ড় ঢ়) করা, যাতে নিচের ফোঁটা হারিয়ে না যায়
 const disp = (str) => (str || '').replace(/\u09AF\u09BC/g, '\u09DF').replace(/\u09A1\u09BC/g, '\u09DC').replace(/\u09A2\u09BC/g, '\u09DD')
@@ -659,7 +662,7 @@ const CURRICULUM = [
   { id: 'h', title: 'বাক্য ও চূড়ান্ত পরীক্ষা', emoji: '🏆', color: '#ca8a04',
     blurb: 'পুরো বাক্য — সব ধরনের অক্ষর মিশিয়ে, তারপর কোনো ইঙ্গিত ছাড়া শেষ পরীক্ষা।', stages: [
       ST('বাক্য', '💬', 'শব্দের পরে ফাঁক নিজে থেকে বসবে, শেষে দাঁড়ি (।)।', [
-        R('বাক্য', ['ঘূর্ণিঝড়ে ঊষা বক্ষে ঈগল অনুঃ ছায়া ঐ প্রৌঢ় ঋভু মঞ্চে উঠে ঔদার্য খোঁজে ওই। ডিঙা ঢং তফাৎ আশা এ ধারটা থেকে হাসা।', 'এটা আমার বই।', 'আমার নাম রহিম।']),
+        R('বাক্য', ['ঘূর্ণিঝড়ে ঊষা বক্ষে ঈগল অনুঃ ছায়া ঐ প্রৌঢ় ঋভু মঞ্চে উঠে ঔদার্য খোঁজে ওই। ডিঙা ঢং তফাৎ আশা এ ধারটা থেকে হাসা।,ঘূর্ণিঝড়ে ঊষা বক্ষে ঈগল অনুঃ ছায়া ঐ প্রৌঢ় ঋভু মঞ্চে উঠে ঔদার্য খোঁজে ওই। ডিঙা ঢং তফাৎ আশা এ ধারটা থেকে হাসা।ঘূর্ণিঝড়ে ঊষা বক্ষে ঈগল অনুঃ ছায়া ঐ প্রৌঢ় ঋভু মঞ্চে উঠে ঔদার্য খোঁজে ওই। ডিঙা ঢং তফাৎ আশা এ ধারটা থেকে হাসা।', 'এটা আমার বই।', 'আমার নাম রহিম।']),
         R('ফলাসহ বাক্য', ['প্রতিদিন সকালে শ্রমিকেরা কাজে যান।', 'আমার প্রিয় রং নীল।', 'ব্যাপক বৃষ্টির পর গ্রামে প্রবেশ করুন।']),
         R('সব মিলিয়ে', ['ঐক্যই আমাদের শক্তি।', 'আকাশে ক্রমশ মেঘ জমছে।', 'উৎসবের দিনে সবাই আনন্দে আছে।']),
         R('চিহ্ন ও রেফসহ', ['সংখ্যা বাড়ছে, তর্ক না করে কাজ করুন।', 'আজ চাঁদ উঠেছে।', 'ধর্ম ও কর্মে সবাই এক।'])], { mode: 'word' }),
@@ -1076,13 +1079,6 @@ function KeyboardView({ keyClass, wrapRef, hands, showHands, fg, sfg }) {
 // ================= গেম UI =================
 const LONE_RE = /^[ঁ-ঃ়া-্ৗৢৣ]/
 
-const SAVE_KEY = 'bijoy_game_v1'
-const DEFAULT_SAVE = { xp: 0, stages: {}, unlockAll: false, sound: true }
-const loadSave = () => {
-  try { return { ...DEFAULT_SAVE, ...(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') || {}) } } catch { return { ...DEFAULT_SAVE } }
-}
-const persistSave = s => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)) } catch { /* ignore */ } }
-
 const RANKS = [
   { xp: 0, e: '🐣', t: 'নতুন ছানা' }, { xp: 150, e: '🐥', t: 'শিক্ষানবিশ' }, { xp: 500, e: '🐦', t: 'উড়ন্ত পাখি' },
   { xp: 1200, e: '🦜', t: 'টাইপ-টিয়া' }, { xp: 2500, e: '🦚', t: 'ময়ূর-আঙুল' }, { xp: 4500, e: '🦅', t: 'ঈগল-গতি' },
@@ -1144,7 +1140,7 @@ function RecallMask({ target, typed }) {
 }
 
 // ---------------- মানচিত্র ----------------
-function MapView({ save, onPlay, onToggle, onReset }) {
+function MapView({ save, onPlay, onToggle, onReset, nav }) {
   const cleared = id => (save.stages[id]?.stars || 0) > 0
   const isOpen = st => save.unlockAll || st.index === 0 || cleared(STAGES[st.index - 1].id)
   const nextSt = STAGES.find(s => !cleared(s.id)) || null
@@ -1155,6 +1151,7 @@ function MapView({ save, onPlay, onToggle, onReset }) {
   useEffect(() => { if (!hint) return; const t = setTimeout(() => setHint(''), 1800); return () => clearTimeout(t) }, [hint])
 
   return <div className="gm-root"><div className="gm-inner">
+    {nav}
     <header className="gm-top">
       <div className="gm-bird">{ri.cur.e}</div>
       <div className="gm-who">
@@ -1471,43 +1468,70 @@ function PlayView({ stage, save, nextStage, onExit, onFinish, onGo, onRetry, onT
   </div>
 }
 
+// URL-হ্যাশ দিয়ে পেজ: '' = হোম, #map, #login, #profile, #stage-ID
+const stageFromHash = h => STAGES.find(x => '#stage-' + x.id === h) || null
+// লগইন ব্যর্থ হলে Supabase ঠিকানায় error_description পাঠায়
+const readAuthError = () => new URLSearchParams(location.search).get('error_description') || new URLSearchParams(location.hash.slice(1)).get('error_description') || ''
+
 function App() {
-  const [save, setSave] = useState(loadSave)
-  const [stage, setStage] = useState(() => STAGES.find(x => '#stage-' + x.id === location.hash) || null)
+  const account = useAccount()
+  const { save, setSave, user, ready, recovery } = account
+  const [authError] = useState(readAuthError)
+  const [hash, setHash] = useState(() => (authError ? '#login' : location.hash))
   const [runKey, setRunKey] = useState(0)
-  useEffect(() => { window.__bijoySound = save.sound; persistSave(save) }, [save])
+  const stage = stageFromHash(hash)
+  useEffect(() => { window.__bijoySound = save.sound }, [save.sound])
   const toggle = k => setSave(s => ({ ...s, [k]: !s[k] }))
   const onFinish = (id, res) => setSave(s => {
     const prev = s.stages[id] || {}
     return { ...s, xp: s.xp + res.gain, stages: { ...s.stages, [id]: { stars: Math.max(prev.stars || 0, res.stars), best: Math.max(prev.best || 0, res.acc), plays: (prev.plays || 0) + 1 } } }
   })
-  // ব্রাউজারের ব্যাক বাটন: স্টেজ খোলা থাকলে URL-হ্যাশে (#stage-ID) থাকে, ব্যাক করলে মানচিত্রে ফেরে
-  const inPlay = () => location.hash.startsWith('#stage-')
-  const stageFromHash = () => { const m = /^#stage-(.+)$/.exec(location.hash); return m ? (STAGES.find(x => x.id === m[1]) || null) : null }
+
+  // ব্রাউজারের ব্যাক/ফরওয়ার্ড ও লিংক
   useEffect(() => {
-    const onPop = () => { setStage(stageFromHash()); setRunKey(k => k + 1) }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
+    const onNav = () => { setHash(location.hash); setRunKey(k => k + 1) }
+    window.addEventListener('popstate', onNav)
+    window.addEventListener('hashchange', onNav)
+    return () => { window.removeEventListener('popstate', onNav); window.removeEventListener('hashchange', onNav) }
   }, [])
+  const replace = h => { history.replaceState(null, '', location.pathname + h); setHash(h) }
+
+  // Google/ইমেইল লগইন থেকে ফিরে আগের ঠিকানায়; পাসওয়ার্ড-রিসেট লিংক থেকে প্রোফাইলে
+  useEffect(() => {
+    if (!user) return
+    const next = sessionStorage.getItem('after_login')
+    sessionStorage.removeItem('after_login')
+    if (recovery) replace('#profile')
+    else if (next) replace(next)
+  }, [user?.id, recovery])
+
   // মানচিত্রের স্ক্রোল অবস্থান মনে রাখা — স্টেজ থেকে ফিরলে আগের জায়গায় যেন ফিরে আসে
   const mapScroll = useRef(0)
   useEffect(() => {
-    if (stage) return
+    if (hash !== '#map') return
     const t = setTimeout(() => { const el = document.querySelector('.gm-root'); if (el) el.scrollTop = mapScroll.current }, 0)
     return () => clearTimeout(t)
-  }, [stage])
+  }, [hash])
   const go = st => {
     const el = document.querySelector('.gm-root'); if (el) mapScroll.current = el.scrollTop
-    setStage(st); setRunKey(k => k + 1)
     const h = '#stage-' + st.id
-    if (location.hash !== h) { if (inPlay()) history.replaceState(history.state, '', h); else history.pushState({ inApp: true }, '', h) }
+    if (location.hash !== h) { if (location.hash.startsWith('#stage-')) history.replaceState(history.state, '', h); else history.pushState({ inApp: true }, '', h) }
+    setHash(h); setRunKey(k => k + 1)
   }
-  const exitStage = () => { if (history.state?.inApp) history.back(); else { history.replaceState(null, '', location.pathname + location.search); setStage(null) } }
-  const reset = () => { if (window.confirm('সব প্রগ্রেস মুছে নতুন করে শুরু করবেন?')) setSave(s => ({ ...DEFAULT_SAVE, sound: s.sound })) }
+  const exitStage = () => { if (history.state?.inApp) history.back(); else replace('#map') }
+  const reset = () => { if (window.confirm('সব প্রগ্রেস মুছে নতুন করে শুরু করবেন?')) setSave(s => ({ ...DEFAULT_SAVE, sound: s.sound, resetAt: Date.now() })) }
 
-  if (!stage) return <MapView save={save} onPlay={go} onToggle={toggle} onReset={reset} />
-  return <PlayView key={runKey} stage={stage} save={save} nextStage={STAGES[stage.index + 1] || null}
+  if (stage) return <PlayView key={runKey} stage={stage} save={save} nextStage={STAGES[stage.index + 1] || null}
     onExit={exitStage} onFinish={onFinish} onGo={go} onRetry={() => setRunKey(k => k + 1)} onToggle={toggle} />
+
+  if (hash === '#map') return <MapView save={save} onPlay={go} onToggle={toggle} onReset={reset} nav={<TopNav current="#map" account={account} />} />
+  if (hash === '#profile' || hash === '#login') {
+    if (!ready) return <div className="pg-root"><div className="pg-inner narrow"><p>অপেক্ষা করুন…</p></div></div>
+    if (!user) return <LoginPage account={account} authError={authError} />
+    const recs = Object.values(save.stages)
+    return <ProfilePage account={account} stats={{ rank: rankInfo(save.xp).cur, xp: toBn(save.xp), stars: toBn(recs.reduce((a, r) => a + (r.stars || 0), 0)), cleared: toBn(recs.filter(r => r.stars > 0).length) }} />
+  }
+  return <HomePage account={account} curriculum={CURRICULUM} stageCount={toBn(STAGES.length)} />
 }
 
 export default App

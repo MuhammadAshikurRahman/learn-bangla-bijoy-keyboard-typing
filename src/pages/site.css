@@ -1,0 +1,65 @@
+/* হোম, লগইন ও প্রোফাইল পেজ। App.css-এর রঙের ভেরিয়েবলগুলোই ব্যবহার করা হয়েছে। */
+.pg-root { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden; background: var(--bg); color: var(--ink); user-select: text; }
+.pg-inner { width: min(100% - 32px, 960px); margin: 0 auto; padding: 16px 0 40px; display: flex; flex-direction: column; gap: 22px; }
+.pg-inner.narrow { width: min(100% - 32px, 560px); gap: 14px; }
+.pg-root h1, .pg-root h2, .pg-root h3 { margin: 0 0 8px; line-height: 1.35; }
+.pg-root p { margin: 0; line-height: 1.7; }
+.pg-root a { color: var(--accent); }
+
+.nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.nav a { text-decoration: none; }
+.nav .nav-brand { font-weight: 700; color: var(--ink); }
+.nav-links { display: flex; gap: 4px; flex-wrap: wrap; }
+.nav-links a { padding: 6px 14px; border-radius: 99px; color: var(--ink); font-weight: 600; font-size: .9rem; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-links a.on { background: var(--accent); color: #fff; }
+
+.hero { text-align: center; padding: 34px 20px; border-radius: 22px; background: var(--card); border: 1px solid var(--border); }
+.hero h1 { font-size: clamp(1.6rem, 4.5vw, 2.5rem); }
+.hero p { color: var(--sub); max-width: 620px; margin: 0 auto 18px; }
+.hero-cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+.pg-root .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--accent); color: #fff; border: 2px solid var(--accent); border-radius: 12px; padding: 9px 18px; font-size: .95rem; font-weight: 700; text-decoration: none; cursor: pointer; }
+.pg-root .btn:disabled { opacity: .55; cursor: default; }
+.pg-root .btn.big { padding: 13px 24px; font-size: 1.05rem; }
+.pg-root .btn.ghost, .pg-root .btn.google { background: transparent; color: var(--ink); border-color: var(--border); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; }
+.card p, .card li { color: var(--sub); font-size: .92rem; }
+.card.row { display: flex; gap: 14px; align-items: flex-start; border-left-width: 6px; }
+.ico { font-size: 1.8rem; line-height: 1.2; }
+.steps { margin: 0; padding-left: 22px; line-height: 1.9; }
+details.card { margin-bottom: 8px; }
+details.card summary { cursor: pointer; font-weight: 700; }
+details.card p { margin-top: 8px; }
+.foot { text-align: center; color: var(--sub); font-size: .85rem; }
+
+.form form, form.form { display: flex; flex-direction: column; gap: 12px; }
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; font-weight: 600; }
+.form input { font: inherit; font-weight: 500; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); min-width: 0; }
+.form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pg-root .form > .btn.google { width: 100%; }
+.or { text-align: center; color: var(--sub); font-size: .82rem; margin: 10px 0; }
+.alt { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0; justify-content: center; }
+.pg-root button.link { background: none; color: var(--accent); border: none; padding: 2px; text-decoration: underline; font-size: .85rem; }
+.note { color: var(--sub); font-size: .84rem; }
+.msg { padding: 8px 12px; border-radius: 10px; font-size: .9rem; margin-top: 8px !important; }
+.pg-root .msg.ok { background: rgba(22, 163, 74, .12); color: var(--ok); }
+.pg-root .msg.bad { background: rgba(220, 38, 38, .12); color: var(--bad); }
+
+.me { display: flex; gap: 14px; align-items: center; }
+.me h2 { margin: 0; overflow-wrap: anywhere; }
+.avatar { font-size: 2.2rem; width: 62px; height: 62px; display: grid; place-items: center; background: var(--bg); border-radius: 50%; flex: none; }
+.tabs { display: flex; gap: 6px; }
+.pg-root .tabs button { background: var(--card); color: var(--ink); border: 1px solid var(--border); border-radius: 99px; padding: 7px 16px; font-size: .9rem; }
+.pg-root .tabs button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.pg-root .tabs button.logout { margin-left: auto; color: var(--bad); }
+.plan.current { border: 2px solid var(--accent); }
+.plan ul { padding-left: 20px; line-height: 1.8; }
+.price { font-size: 1.5rem; font-weight: 700; }
+.badge { display: inline-block; font-size: .78rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--accent); color: #fff; }
+.badge.off { background: var(--border); color: var(--sub); }
+.gm-root .nav { margin-bottom: -2px; }
+.gm-root .nav a { text-decoration: none; }
