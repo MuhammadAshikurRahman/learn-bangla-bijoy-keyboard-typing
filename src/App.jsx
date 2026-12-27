@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import './App.css'
 import { useAccount } from './account/useAccount.js'
 import { DEFAULT_SAVE } from './account/progress.js'
-import { HomePage, LoginPage, ProfilePage, TopNav } from './pages/Site.jsx'
+import { HomePage, LoginPage, ProfilePage, PrivacyPage, TermsPage, TopNav } from './pages/Site.jsx'
 
 // শুধু দেখানোর জন্য: য+় ড+় ঢ+় কে precomposed (য় ড় ঢ়) করা, যাতে নিচের ফোঁটা হারিয়ে না যায়
 const disp = (str) => (str || '').replace(/\u09AF\u09BC/g, '\u09DF').replace(/\u09A1\u09BC/g, '\u09DC').replace(/\u09A2\u09BC/g, '\u09DD')
@@ -662,7 +662,7 @@ const CURRICULUM = [
   { id: 'h', title: 'বাক্য ও চূড়ান্ত পরীক্ষা', emoji: '🏆', color: '#ca8a04',
     blurb: 'পুরো বাক্য — সব ধরনের অক্ষর মিশিয়ে, তারপর কোনো ইঙ্গিত ছাড়া শেষ পরীক্ষা।', stages: [
       ST('বাক্য', '💬', 'শব্দের পরে ফাঁক নিজে থেকে বসবে, শেষে দাঁড়ি (।)।', [
-        R('বাক্য', ['ঘূর্ণিঝড়ে ঊষা বক্ষে ঈগল অনুঃ ছায়া ঐ প্রৌঢ় ঋভু মঞ্চে উঠে ঔদার্য খোঁজে ওই। ডিঙা ঢং তফাৎ আশা এ ধারটা থেকে হাসা।,ঘূর্ণিঝড়ে ঊষা বক্ষে ঈগল অনুঃ ছায়া ঐ প্রৌঢ় ঋভু মঞ্চে উঠে ঔদার্য খোঁজে ওই। ডিঙা ঢং তফাৎ আশা এ ধারটা থেকে হাসা।ঘূর্ণিঝড়ে ঊষা বক্ষে ঈগল অনুঃ ছায়া ঐ প্রৌঢ় ঋভু মঞ্চে উঠে ঔদার্য খোঁজে ওই। ডিঙা ঢং তফাৎ আশা এ ধারটা থেকে হাসা।', 'এটা আমার বই।', 'আমার নাম রহিম।']),
+        R('বাক্য', ['ঘূর্ণিঝড়ে ঊষা বক্ষে ঈগল অনুঃ ছায়া ঐ প্রৌঢ় ঋভু মঞ্চে উঠে ঔদার্য খোঁজে ওই। ডিঙা ঢং তফাৎ আশা এ ধারটা থেকে হাসা।', 'এটা আমার বই।', 'আমার নাম রহিম।']),
         R('ফলাসহ বাক্য', ['প্রতিদিন সকালে শ্রমিকেরা কাজে যান।', 'আমার প্রিয় রং নীল।', 'ব্যাপক বৃষ্টির পর গ্রামে প্রবেশ করুন।']),
         R('সব মিলিয়ে', ['ঐক্যই আমাদের শক্তি।', 'আকাশে ক্রমশ মেঘ জমছে।', 'উৎসবের দিনে সবাই আনন্দে আছে।']),
         R('চিহ্ন ও রেফসহ', ['সংখ্যা বাড়ছে, তর্ক না করে কাজ করুন।', 'আজ চাঁদ উঠেছে।', 'ধর্ম ও কর্মে সবাই এক।'])], { mode: 'word' }),
@@ -1531,6 +1531,8 @@ function App() {
     const recs = Object.values(save.stages)
     return <ProfilePage account={account} stats={{ rank: rankInfo(save.xp).cur, xp: toBn(save.xp), stars: toBn(recs.reduce((a, r) => a + (r.stars || 0), 0)), cleared: toBn(recs.filter(r => r.stars > 0).length) }} />
   }
+  if (hash === '#privacy') return <PrivacyPage account={account} />
+  if (hash === '#terms') return <TermsPage account={account} />
   return <HomePage account={account} curriculum={CURRICULUM} stageCount={toBn(STAGES.length)} />
 }
 
