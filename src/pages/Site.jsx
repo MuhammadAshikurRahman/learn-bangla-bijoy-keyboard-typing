@@ -15,7 +15,7 @@ export function TopNav({ current, account }) {
       {link('#', 'হোম')}
       {link('#map', 'অনুশীলন')}
       {user
-        ? <a href="#profile" className={current === '#profile' ? 'on' : ''}>{avatar ? <img className="nav-avatar" src={avatar} alt="" referrerPolicy="no-referrer" /> : '👤 '}{name}</a>
+        ? <a href="#profile" className={current === '#profile' ? 'on' : ''}>{avatar ? <img className="nav-avatar" src={avatar} alt="" referrerPolicy="no-referrer" /> : '👤 '}<span className="nav-name">{name}</span></a>
         : link('#login', 'লগইন')}
     </div>
   </nav>

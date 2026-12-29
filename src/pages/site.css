@@ -64,4 +64,7 @@ details.card p { margin-top: 8px; }
 .gm-root .nav { margin-bottom: -2px; }
 .gm-root .nav a { text-decoration: none; }
 
-.nav-avatar{width:26px;height:26px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;border:2px solid #fff;box-sizing:border-box}
+
+.nav-links a { display: inline-flex; align-items: center; gap: 8px; line-height: 1.2; }
+.nav-links a .nav-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 2px solid #fff; box-sizing: border-box; flex: none; }
