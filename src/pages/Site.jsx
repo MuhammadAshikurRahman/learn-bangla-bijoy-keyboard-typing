@@ -7,13 +7,16 @@ const SYNC_TEXT = { saving: '☁️ সিঙ্ক হচ্ছে…', saved: 
 export function TopNav({ current, account }) {
   const { user, profile } = account
   const name = profile?.name || user?.email?.split('@')[0]
+  const avatar = user?.user_metadata?.avatar_url || user?.user_metadata?.picture || ''
   const link = (hash, label) => <a href={hash} className={current === hash ? 'on' : ''}>{label}</a>
   return <nav className="nav">
     <a href="#" className="nav-brand">⌨️ বাংলা টাইপিং অভিযান</a>
     <div className="nav-links">
       {link('#', 'হোম')}
       {link('#map', 'অনুশীলন')}
-      {user ? link('#profile', '👤 ' + name) : link('#login', 'লগইন')}
+      {user
+        ? <a href="#profile" className={current === '#profile' ? 'on' : ''}>{avatar ? <img className="nav-avatar" src={avatar} alt="" referrerPolicy="no-referrer" /> : '👤 '}{name}</a>
+        : link('#login', 'লগইন')}
     </div>
   </nav>
 }

@@ -63,3 +63,5 @@ details.card p { margin-top: 8px; }
 .badge.off { background: var(--border); color: var(--sub); }
 .gm-root .nav { margin-bottom: -2px; }
 .gm-root .nav a { text-decoration: none; }
+
+.nav-avatar{width:26px;height:26px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;border:2px solid #fff;box-sizing:border-box}
